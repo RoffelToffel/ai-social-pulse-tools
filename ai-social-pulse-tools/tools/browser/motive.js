@@ -1,6 +1,7 @@
 // Bildmotive für die Themenkarten: SVG hier im Code, PNG (2x) nach assets/motive/.
 //   node tools/browser/motive.js            alle Motive neu erzeugen
 //   node tools/browser/motive.js chip       nur ein Motiv
+//   danach python3 tools/shrink_images.py   verkleinert die PNGs auf rund ein Fünftel
 // Stil: dunkles Tintenblau, helle Linien, genau ein orangefarbenes Element = der Kern der Meldung.
 // Der Strichcode am unteren Rand greift die orangefarbenen Sortierstriche auf Briefen auf.
 // Keine Schrift in den Bildern; den Alternativtext liefert config/images.json.

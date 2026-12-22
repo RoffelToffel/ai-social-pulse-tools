@@ -42,4 +42,5 @@ echo "JETZT: $(date -u '+%Y-%m-%d %H:%M:%S UTC') | unix $(date -u +%s) | Berlin:
 for v in BRIEFING_FROM BRIEFING_FROM_NAME BRIEFING_TO; do
   if [ -n "${!v:-}" ]; then echo "$v gesetzt"; else echo "$v FEHLT -> Fallback aus config/defaults.json"; fi
 done
+if [ -n "${GOOGLE_MAIL_URL:-}" ] && [ -n "${GOOGLE_MAIL_KEY:-}" ]; then echo "Versand: Google eingerichtet, Brevo als Reserve"; else echo "Versand: nur Brevo (GOOGLE_MAIL_URL/GOOGLE_MAIL_KEY fehlen, siehe google/ANLEITUNG.md)"; fi
 if [ -n "${BREVO_API_KEY:-}" ]; then echo "BREVO_API_KEY gesetzt (Präfix ${BREVO_API_KEY:0:8})"; else echo "BREVO_API_KEY FEHLT"; fi
