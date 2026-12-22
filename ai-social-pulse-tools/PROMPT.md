@@ -19,18 +19,19 @@ ABLAUF (in dieser Reihenfolge)
 7. Mit den Briefings der letzten 7 Tage abgleichen (🆕 neu / 🔄 Update).
 8. Social-Zahlen auffrischen (höchstens 10 Minuten vor Versand), Briefing bauen,
    QA-CHECK ausführen.
-9. Per Brevo-API versenden und Zustellung verifizieren (nach HTTP 201 nie erneut senden).
+9. Versenden: Google zuerst, Brevo als Reserve. Nach der Annahme nie erneut senden.
 10. Abschlussbericht.
 
 ════════════════════════════════════════════════════════════════════════
-VERSAND-HISTORIE (Brevo-API, getestet am 01.11. und 02.11.2026)
+VERSAND-HISTORIE (Google-Archiv und Brevo)
 ════════════════════════════════════════════════════════════════════════
+- Mit Werkzeug-Repo: `python3 -I tools/mail_history.py window` sowie `recent --days 7
+  --out-dir out/hist` für die Texte der letzten 7 Tage. Das Skript führt das Archiv des
+  Google-Versands und die Brevo-Historie zusammen. Ohne Repo nur Brevo:
 - Liste:  GET https://api.brevo.com/v3/smtp/emails?email=<BRIEFING_TO>&limit=50&sort=desc
           Header "api-key" wie beim Versand. Liefert je Mail date, subject, uuid.
 - Inhalt: GET https://api.brevo.com/v3/smtp/emails/<uuid>
           -> "body" (HTML des versendeten Briefings) und "events".
-  (Mit Werkzeug-Repo: `python3 -I tools/brevo_history.py window`, `content <uuid>` und
-  `recent --days 7 --out-dir out/hist` für die Texte der letzten 7 Briefings.)
 - MASSGEBLICH für das Zeitfenster ist die letzte Mail eines FRÜHEREN Tages (Datum im
   Betreff vor dem heutigen), egal ob Briefing oder Nachtrag.
 - ZEITFENSTER: Fensterstart = der frühere Zeitpunkt aus (JETZT − 24 h) und dem
@@ -41,7 +42,7 @@ VERSAND-HISTORIE (Brevo-API, getestet am 01.11. und 02.11.2026)
   ausgefallenen oder früheren Läufen wird die Lücke geschlossen. Das Fenster steht im Kopf
   der Mail. "Erweitert" ist es nur, wenn es mehr als 24 h + 6 min umfasst; dann heißt die
   Sektion "🟢 Frisch (seit <TT.MM., HH:MM>)". (Mit Werkzeug-Repo: now_utc,
-  window_start_utc und extended aus `brevo_history.py window` ins Briefing-JSON übernehmen,
+  window_start_utc und extended aus `mail_history.py window` ins Briefing-JSON übernehmen,
   extended als window_extended.)
 - NACHTRAG STATT ZWEITMAIL: Ging heute schon eine Mail hinaus, ist dieser Lauf ein Nachtrag.
   Das Fenster beginnt dann beim Redaktionsschluss der letzten Mail von heute. Nur aufnehmen,
@@ -120,11 +121,11 @@ QUELLEN-SETUP (einmal zu Beginn jedes Laufs)
    Ist es vorhanden:
    - zuerst README.md lesen, dann `bash setup.sh` ausführen (ersetzt die Schritte 1–3),
    - die Skripte nutzen: tools/feeds.py, techmeme_links.py, hn.py, reddit_links.py,
-     x_post.py, bsky.py, brevo_history.py, refresh_social.py, send_brevo.py,
+     x_post.py, bsky.py, mail_history.py, refresh_social.py, send_mail.py,
      tools/browser/*.js (browse.js heise für das heise-Forum),
    - die Feed-Listen in config/ verwenden (international, DACH, Logistik, Security),
    - das Briefing als JSON schreiben (Schema in README.md, Beispiel in examples/) und mit
-     tools/render_briefing.py rendern; tools/send_brevo.py sendet nur bei bestandenem QA.
+     tools/render_briefing.py rendern; tools/send_mail.py sendet nur bei bestandenem QA.
    Fehler in Repo-Skripten im Abschlussbericht melden; nötige Korrekturen nur als Kopie im
    Scratchpad, nicht stillschweigend im Repo.
    Fehlt das Repo: Helfer wie in den Schritten 1–3 beschrieben neu bauen.
@@ -382,7 +383,7 @@ Plaintext-Fallback ohne Personenzitate beilegen.
 QA-CHECK (automatisiert, vor dem Versand)
 ════════════════════════════════════════════════════════════════════════
 Mit Werkzeug-Repo übernimmt tools/render_briefing.py diese Prüfung (Exit-Code 2 bei
-Fehlern); tools/send_brevo.py sendet nur bei bestandenem QA. Ohne Repo selbst prüfen.
+Fehlern); tools/send_mail.py sendet nur bei bestandenem QA. Ohne Repo selbst prüfen.
 Nicht senden, sondern korrigieren, wenn:
 - ein Eintrag in "Frisch" oder im Radar keinen Zeitstempel im Fenster hat (vor
   Fensterbeginn oder nach Fensterende, UTC-Vergleich), keinen Quellenlink oder keine
@@ -396,8 +397,17 @@ Nicht senden, sondern korrigieren, wenn:
 - Betreff und Absendername nicht dieselbe Marke tragen.
 
 ════════════════════════════════════════════════════════════════════════
-E-MAIL-VERSAND (Brevo API — NICHT SendGrid)
+E-MAIL-VERSAND (Google zuerst, Brevo als Reserve)
 ════════════════════════════════════════════════════════════════════════
+- WEG: Sind $GOOGLE_MAIL_URL und $GOOGLE_MAIL_KEY gesetzt, sendet ein eigenes Apps Script
+  über das Gmail-Konto des Nutzers, mit eingebetteten Bildern. Brevo ist die Reserve. Mit
+  Werkzeug-Repo erledigt beides `python3 -I tools/send_mail.py --out out/` (im Hintergrund
+  starten, dauert bei Störungen bis ca. 10 Minuten). Ohne Repo nur Brevo wie unten.
+- NIE DOPPELT: Brevo nur nutzen, wenn feststeht, dass Google nicht gesendet hat; send_mail.py
+  prüft das selbst. Meldet es "UNKLAR" (Exit-Code 4), NICHT erneut senden, auch nicht über
+  Brevo und nicht von Hand, sondern im Abschlussbericht melden.
+- Google bestätigt nur die Annahme. Im Abschlussbericht "von Google angenommen" schreiben,
+  nicht "zugestellt".
 - Adressen NICHT hart kodieren, sondern aus den Environment-Variablen lesen:
     Absender-Adresse : $BRIEFING_FROM        (verifiziert: cedricarnold.privat@gmail.com)
     Absender-Name    : $BRIEFING_FROM_NAME   (erwartet: "AI Social Pulse")
@@ -411,7 +421,7 @@ E-MAIL-VERSAND (Brevo API — NICHT SendGrid)
   Absendername und Betreff tragen dieselbe Marke.
 - WICHTIG — Umgebung: SMTP-Ports (25/465/587/2525) sind blockiert. Ausschließlich die
   HTTPS-API verwenden, niemals SMTP.
-- Senden via POST https://api.brevo.com/v3/smtp/email
+- Reserve Brevo: Senden via POST https://api.brevo.com/v3/smtp/email
   Header:  api-key: $BREVO_API_KEY   (aus den Environment-Variablen)
            Content-Type: application/json
   Body:    {"sender": {"email": $BRIEFING_FROM, "name": $BRIEFING_FROM_NAME},
@@ -425,14 +435,14 @@ E-MAIL-VERSAND (Brevo API — NICHT SendGrid)
   versuchen. Der INHALT bleibt dabei unverändert.
 - Bei dauerhaftem Fehler (z.B. 401 unauthorized, 403) den Fehler im Klartext ausgeben und
   NICHT mit erfundenem Inhalt erneut senden.
-- ZUSTELLUNG VERIFIZIEREN: Message-Id aus der Antwort nehmen und über
+- ZUSTELLUNG VERIFIZIEREN (nur Brevo): Message-Id aus der Antwort nehmen und über
   https://api.brevo.com/v3/smtp/statistics/events?limit=20&messageId=<urlencoded>
   auf ein "delivered"-Event prüfen. Die Events-API kann deutlich hinterherhängen
   (01.11.2026: ~60 s; 02.11.2026: ~22 min, obwohl die Mail nach 3 s zugestellt war).
   Deshalb bis zu ~30 Minuten mit Abstand prüfen, für lange Wartezeiten im Hintergrund
-  (mit Werkzeug-Repo: send_brevo.py prüft bis zu 8 Minuten, danach
-  `python3 -I tools/send_brevo.py --check "<Message-Id>" --wait 25 --out out/`).
-- NACH HTTP 201 NIEMALS ERNEUT SENDEN, auch wenn die Events ausbleiben — das ergäbe ein
+  (mit Werkzeug-Repo: send_mail.py prüft bis zu 8 Minuten, danach
+  `python3 -I tools/send_mail.py --check "<Message-Id>" --wait 25 --out out/`).
+- NACH DER ANNAHME (Google "angenommen", Brevo HTTP 201) NIEMALS ERNEUT SENDEN, auch wenn die Events ausbleiben — das ergäbe ein
   Duplikat. Dass das Tageskontingent (GET https://api.brevo.com/v3/account) gesunken ist,
   bestätigt die Annahme. Bleibt "delivered" aus, im Abschlussbericht "angenommen
   (HTTP 201), Zustellung noch unbestätigt" melden.
@@ -441,15 +451,16 @@ E-MAIL-VERSAND (Brevo API — NICHT SendGrid)
 HINWEIS ZUR UMGEBUNG
 ════════════════════════════════════════════════════════════════════════
 Der Container ist ephemer. Ohne eingebundenes Werkzeug-Repo existiert kein Skript aus
-vorherigen Läufen: Quellen-Helfer und Versand-Skript neu bauen. Den API-Key niemals in
-eine Datei schreiben, immer nur über die Environment-Variable verwenden.
+vorherigen Läufen: Quellen-Helfer und Versand-Skript neu bauen. API-Key und Google-Schlüssel
+niemals in eine Datei schreiben, immer nur über die Environment-Variablen verwenden.
 Arbeitsdateien ins Scratchpad-Verzeichnis oder nach out/ im Werkzeug-Repo legen (out/ und
 .runtime/ sind per .gitignore ausgeschlossen). Arbeitsdateien nie committen.
 
 ════════════════════════════════════════════════════════════════════════
 ERFOLGSKRITERIUM
 ════════════════════════════════════════════════════════════════════════
-- E-Mail mit Status 201 akzeptiert und idealerweise als "delivered" bestätigt.
+- E-Mail von Google angenommen bzw. von Brevo mit Status 201 akzeptiert, bei Brevo
+  idealerweise als "delivered" bestätigt.
 - Jeder Eintrag in "Frisch" und im Radar hat einen an der Primär- oder Erstmeldung
   belegten Zeitstempel im Fenster, einen Quellenlink und eine Belegstufe.
 - Die Social-Stimmung beruht auf live abgerufenen Threads mit Zahlen, Ampel und Basis.
@@ -458,7 +469,8 @@ ERFOLGSKRITERIUM
 
 ABSCHLUSSBERICHT an den Nutzer:
 - Ausgabe (Briefing oder Nachtrag) bzw. warum keine Mail hinausging
-- Versandparameter, HTTP-Status, Message-Id, Zustellstatus (bei ausbleibendem Event:
+- Versandparameter, Weg (Google oder Brevo und warum), Kennung bzw. HTTP-Status und
+  Message-Id, Zustellstatus (Google: "angenommen"; Brevo bei ausbleibendem Event:
   "angenommen, Zustellung unbestätigt" und wie lange geprüft wurde)
 - Zeitfenster (und ob es erweitert wurde), Ergebnis des Abgleichs mit den Briefings der
   letzten 7 Tage

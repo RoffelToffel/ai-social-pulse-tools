@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Ohne url bleibt ein Motiv weg und die Mail kommt ohne Bilder aus. PNGs aus assets/motive/ öffentlich ablegen (z.B. Brevo-Inhaltsbibliothek) und die https-Adresse eintragen.",
+  "_hinweis": "Beim Versand über Google werden die PNGs aus assets/motive/ eingebettet, url bleibt leer. Nur für die Reserve Brevo: Mit einer öffentlichen https-Adresse bei url erscheinen die Bilder auch dort.",
   "width": 632,
   "height": 168,
   "motive": {

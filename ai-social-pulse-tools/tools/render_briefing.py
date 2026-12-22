@@ -4,12 +4,13 @@
   python3 -I tools/render_briefing.py out/briefing.json --social out/social.json --out out/
   Optionen:
     --preview        Social-Zahlen dürfen älter als 10 Minuten sein (nur Vorschau;
-                     send_brevo.py verweigert dann den Versand)
+                     send_mail.py verweigert dann den Versand)
     --embed-images   Bildmotive aus assets/motive/ direkt ins HTML einbetten (nur Vorschau,
                      Outlook zeigt eingebettete Daten-URIs nicht an)
     --no-pdf         Kein Anhang: Aussortiertes und Methodik stehen vollständig in der Mail
 
-Erzeugt out/briefing.html (Outlook-tauglich), out/briefing.txt (Plaintext-Fallback) und
+Erzeugt out/briefing_google.html (mit eingebetteten Bildern, für den Versand über Gmail),
+out/briefing.html (ohne eingebettete Bilder, für die Reserve Brevo), out/briefing.txt und
 out/meta.json (Betreff, Preheader, QA-Ergebnis, Anhang). Exit-Code 0 = QA bestanden, 2 = QA-Fehler.
 Sind Aussortiertes und Methodik lang, kommen sie vollständig in einen PDF-Anhang; in der Mail
 bleiben die wichtigsten Einträge, alle Titel und das Vorgemerkte. Lässt sich das PDF nicht
@@ -21,7 +22,7 @@ beschrieben.
 Zeitfenster: window_start_utc bis now_utc (= JETZT aus Schritt 1, Redaktionsschluss).
 Zeitstempel nach now_utc gehören ins nächste Briefing (QA-Fehler). Als „erweitert“ gilt
 das Fenster nur, wenn window_extended gesetzt ist oder es mehr als 24 h + 6 min umfasst –
-dieselbe Regel wie in brevo_history.py.
+dieselbe Regel wie in mail_history.py.
 """
 import argparse
 import base64
@@ -38,10 +39,11 @@ from zoneinfo import ZoneInfo
 UTC = dt.timezone.utc
 BERLIN = ZoneInfo("Europe/Berlin")
 BRAND = "AI Social Pulse"
-SUBJECT_PREFIX = {"briefing": "AI Social Pulse – Dein KI-Briefing für den {date}",   # brevo_history.py erkennt beide Betreffs
+SUBJECT_PREFIX = {"briefing": "AI Social Pulse – Dein KI-Briefing für den {date}",   # mail_history.py erkennt beide Betreffs
                   "nachtrag": "AI Social Pulse – Nachtrag zum KI-Briefing vom {date}"}
 TOP_DROPPED = 5            # so viele aussortierte Einträge stehen mit Grund in der Mail, wenn es einen Anhang gibt
 METHOD_WORDS_IN_MAIL = 150  # längere Methodik wandert in den Anhang
+GOOGLE_HTML_MAX = 200 * 1024  # Grenze von Google Apps Script für den Mailtext (Bilder zählen dort als Anhang, bis 25 MB)
 SUBJECT_MAX = 110
 SOCIAL_MAX_AGE = dt.timedelta(minutes=10)
 WINDOW_END_TOLERANCE = dt.timedelta(minutes=2)
@@ -188,7 +190,7 @@ def qa_check(data, social, ref, qa, preview):
         qa.err("edition muss briefing oder nachtrag sein")
     if edition == "nachtrag":
         if not data.get("base_sent_utc"):
-            qa.err("Nachtrag ohne base_sent_utc (aus brevo_history.py window übernehmen)")
+            qa.err("Nachtrag ohne base_sent_utc (aus mail_history.py window übernehmen)")
         if not any(data.get(k) for k in ("cards", "shorts", "radar")):
             qa.err("Nachtrag ohne neue Meldung – keine Mail senden, nur im Abschlussbericht berichten")
     now, start = parse_utc(data["now_utc"]), parse_utc(data["window_start_utc"])
@@ -333,18 +335,58 @@ def check_images(html_out, ctx, qa):
             qa.err("Bild ohne Alternativtext oder ohne feste Maße")
 
 
-def load_images(root, embed):
+def load_images(root, mode):
+    """Bildquellen je Motiv. mode: "cid" = in der Mail eingebettet, "url" = Adresse aus images.json, "data" = Vorschau."""
     path = os.path.join(root, "config", "images.json")
     if not os.path.exists(path):
         return {}
     cfg = json.load(open(path, encoding="utf-8"))
     for key, m in cfg.get("motive", {}).items():
         png = os.path.join(root, "assets", "motive", f"{key}.png")
-        if embed and os.path.exists(png):
-            m["src"] = "data:image/png;base64," + base64.b64encode(open(png, "rb").read()).decode()
-        elif str(m.get("url", "")).startswith("https://"):
-            m["src"] = m["url"]
+        if mode == "url":
+            m["src"] = m["url"] if str(m.get("url", "")).startswith("https://") else ""
+        elif os.path.exists(png):
+            m["src"] = f"cid:motiv-{key}" if mode == "cid" else "data:image/png;base64," + base64.b64encode(open(png, "rb").read()).decode()
     return cfg
+
+
+def compact_styles(page):
+    """Wiederholte style-Angaben als Klassen in den Kopf auslagern; das halbiert den Mailtext fast.
+    Klassenregeln versteht auch das klassische Outlook. Die Stilklasse steht immer an erster Stelle, die
+    übrigen Klassen gelten nur für schmale Bildschirme."""
+    head, end, body = page.partition("</style>")
+    tag = re.compile(r"<(?:p|td|table|a|span|div)\b[^>]*>")
+    attr = lambda name, t: re.search(rf' {name}=(?:"([^"]*)"|(\w+))', t)
+
+    def parts(t):
+        st, cl = attr("style", t), attr("class", t)
+        classes = ((cl.group(1) or cl.group(2)) if cl else "").split()
+        props = dict(x.split(":", 1) for x in (st.group(1) if st else "").split(";") if ":" in x)
+        if "h" in classes:   # Überschriftenschrift gleich mit in die Stilklasse
+            classes.remove("h")
+            props["font-family"] = HEAD.split(":", 1)[1].rstrip(";")
+        return ";".join(f"{k.strip()}:{v.strip()}" for k, v in props.items()), classes
+
+    counts = {}
+    for t in tag.findall(body):
+        style, _ = parts(t)
+        if style:
+            counts[style] = counts.get(style, 0) + 1
+    names = {style: f"x{n}" for n, style in enumerate((k for k, v in sorted(counts.items(), key=lambda kv: -kv[1] * len(kv[0])) if v > 1), 1)}
+
+    def swap(m):
+        t = m.group(0)
+        style, classes = parts(t)
+        for name in ("style", "class"):
+            found = attr(name, t)
+            t = t.replace(found.group(0), "", 1) if found else t
+        classes = ([names[style]] if style in names else []) + classes
+        extra = (f' class="{" ".join(classes)}"' if classes else "") + (f' style="{style}"' if style and style not in names else "")
+        return t[:-1] + extra + ">"
+
+    rules = "".join(f".{name}{{{style}}}\n" for style, name in names.items())
+    first, media, rest = head.partition("@media")   # Regeln für schmale Bildschirme müssen danach kommen
+    return re.sub(r"\n\s+", "\n", first + rules + media + rest + end + tag.sub(swap, body))
 
 
 NEXT_HINT = re.compile(r"nächste[sn]?\s+Briefing", re.I)
@@ -798,7 +840,7 @@ def build_html(data, ctx, meta, attachment=None):
     hours = (now - start).total_seconds() / 3600
     extended = is_extended(data, now, start)
     follow_up = data.get("edition") == "nachtrag"
-    # brevo_history.py liest den Redaktionsschluss im nächsten Lauf aus dieser Zeile („Fenster … – …“)
+    # mail_history.py liest den Redaktionsschluss im nächsten Lauf aus dieser Zeile („Fenster … – …“)
     window = f"Fenster {fmt_dt(start)} – {fmt_dt(now)}" + (f" (erweitert auf {fmt_hours(hours)} h)" if extended else "")
     day = dt.datetime.strptime(data["date"], "%d.%m.%Y")
     long_date = f"{day.day}. {MONATE[day.month - 1]} {day.year}"
@@ -844,8 +886,8 @@ def build_html(data, ctx, meta, attachment=None):
 <style>
 :root {{ color-scheme: light; supported-color-schemes: light; }}
 table {{ mso-table-lspace: 0pt; mso-table-rspace: 0pt; }}
-td, p, a, span {{ {FONT} }}
-.h, .h a, .h span {{ {HEAD} }}
+td, p {{ {FONT} }}
+.h {{ {HEAD} }}
 @media only screen and (max-width: 700px) {{
   .container {{ width: 100% !important; }}
   .px {{ padding-left: 16px !important; padding-right: 16px !important; }}
@@ -1006,7 +1048,7 @@ def main():
     preview = a.preview or a.embed_images
     qa_check(data, social, ref, qa, preview)
     root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    ctx = Ctx(social, ref, qa, load_images(root, a.embed_images))
+    ctx = Ctx(social, ref, qa, load_images(root, "data" if a.embed_images else "url"))
     for key in [c.get("image") for c in data.get("cards", [])] + [data.get("radar_image")]:
         if key and key not in (ctx.images.get("motive") or {}):
             qa.err(f"Bildmotiv „{key}“ steht nicht in config/images.json")
@@ -1036,13 +1078,20 @@ def main():
     }
     os.makedirs(a.out, exist_ok=True)
     attachment = make_appendix(data, ctx, meta, a.out, root) if wants_attachment(data) and not a.no_pdf and not qa.errors else None
-    html_out = build_html(data, ctx, meta, attachment and attachment["file"])
+    html_out = compact_styles(build_html(data, ctx, meta, attachment and attachment["file"]))
+    inline = Ctx(social, ref, qa, load_images(root, "cid"))
+    google_out = compact_styles(build_html(data, inline, meta, attachment and attachment["file"]))
+    check_images(google_out, inline, qa)
+    motifs = sorted(set(re.findall(r'src="cid:motiv-([\w-]+)"', google_out)))
+    if len(google_out.encode("utf-8")) > GOOGLE_HTML_MAX:
+        qa.warn(f"Mailtext mit {len(google_out.encode('utf-8')) // 1024} KB zu groß für Google (200 KB) – der Versand nimmt dann Brevo, ohne Bilder")
     text_out = build_text(data, ctx, meta, attachment and attachment["file"])
     if re.search(r"display\s*:\s*(flex|grid)", html_out, re.I):
         qa.err("HTML enthält Flexbox/Grid")
     check_images(html_out, ctx, qa)
 
     open(os.path.join(a.out, "briefing.html"), "w", encoding="utf-8").write(html_out)
+    open(os.path.join(a.out, "briefing_google.html"), "w", encoding="utf-8").write(google_out)
     open(os.path.join(a.out, "briefing.txt"), "w", encoding="utf-8").write(text_out)
     result = {
         "subject": subject, "preheader": meta["preheader"], "date": data["date"], "edition": edition, "attachment": attachment,
@@ -1050,11 +1099,11 @@ def main():
         "rendered_utc": ref.isoformat(), "social_fetched_utc": social.get("fetched_utc"),
         "qa_passed": not qa.errors, "preview_only": bool(preview),
         "errors": qa.errors, "warnings": qa.warnings, "quotes_for_review": qa.quotes,
-        "html_chars": len(html_out), "text_chars": len(text_out),
+        "html_chars": len(html_out), "text_chars": len(text_out), "inline_images": motifs,
     }
     json.dump(result, open(os.path.join(a.out, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"Betreff: {subject}")
-    print(f"HTML {len(html_out)} Zeichen, Text {len(text_out)} Zeichen -> {a.out}")
+    print(f"HTML {len(html_out.encode('utf-8')) // 1024} KB, Text {len(text_out.encode('utf-8')) // 1024} KB, {len(motifs)} Bilder eingebettet -> {a.out}")
     if attachment:
         print(f"Anhang: {attachment['file']} ({attachment['bytes'] // 1024} KB)")
     for w in qa.warnings:

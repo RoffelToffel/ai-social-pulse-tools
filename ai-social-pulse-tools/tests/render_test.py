@@ -80,13 +80,23 @@ names, targets = set(re.findall(r'name="(thema-\d+)"', page)), set(re.findall(r'
 check("Sprungziele vollständig", len(names) == len(NEW["cards"]) and targets == names)
 check("Schrift mindestens 12 px", min(int(x) for x in re.findall(r"font-size:(\d+)px", page) if int(x) > 1) >= 12)
 check("alle Platzhalter ersetzt", not PH.search(page))
+files = {}
+code, log, page, meta = render(NEW, files=files)
+google = files["briefing_google.html"].decode()
+cids = set(re.findall(r'src="cid:motiv-([\w-]+)"', google))
+check("Google-Fassung: 8 eingebettete Bilder", google.count("<img") == 8 and cids == set(meta["inline_images"]) and "data:image" not in google)
+check("Google-Fassung bleibt unter 200 KB", len(files["briefing_google.html"]) < 160 * 1024, str(len(files["briefing_google.html"])))
+rules, body = google.split("</style>")[0], google.split("</style>")[1]
+used = set(re.findall(r'class="(x\d+)', body))
+check("Stilklassen vollständig und an erster Stelle", used and all(f".{c}{{" in rules for c in used) and not re.search(r'class="[^"x][^"]* x\d', body))
+check("Regeln für das Handy stehen hinter den Stilklassen", rules.rindex(".x") < rules.index("@media"))
 code, log, page, meta = render(NEW, None, "--embed-images")
 check("Vorschau mit Bildern ist nicht versendbar", code == 0 and page.count("<img") == 8 and meta.get("preview_only") is True, log)
 code, log, page, _ = render(OLD)
 check("altes Beispiel ohne Layoutfelder", code == 0 and "Relevanz für P&amp;P-IT" in page, log)
 
-# Redaktionsschluss: brevo_history.py muss ihn im nächsten Lauf aus der fertigen Mail lesen können
-spec = importlib.util.spec_from_file_location("brevo_history", os.path.join(ROOT, "tools", "brevo_history.py"))
+# Redaktionsschluss: mail_history.py muss ihn im nächsten Lauf aus der fertigen Mail lesen können
+spec = importlib.util.spec_from_file_location("mail_history", os.path.join(ROOT, "tools", "mail_history.py"))
 sys.dont_write_bytecode = True
 history = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(history)

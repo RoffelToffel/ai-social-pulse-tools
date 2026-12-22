@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Prüft Fensterregel, Nachtrag und Versandsperren ohne Netz und ohne echte Mails.
+"""Prüft Fensterregel, Nachtrag und das Zusammenführen beider Historien, ohne Netz.
 
   python3 -I tests/history_test.py      Exit-Code 0 = alles bestanden
 """
 import datetime as dt
-import hashlib
 import importlib.util
 import os
 import sys
-import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 UTC = dt.timezone.utc
@@ -23,7 +21,7 @@ def load(name):
     return module
 
 
-H, S = load("brevo_history"), load("send_brevo")
+H = load("mail_history")
 
 
 def check(name, got, want):
@@ -47,7 +45,7 @@ def head(end, zone="MEZ"):
 
 
 def plan(now, mails, bodies, full=False):
-    r = H.plan_window(utc(now), mails, bodies.get, full)
+    r = H.plan_window(utc(now), mails, lambda e: bodies.get(e["uuid"]), full)
     return r["edition"], r["window_start_utc"][:16], r["extended"], (r["base_briefing"] or {}).get("cutoff_source")
 
 
@@ -80,31 +78,26 @@ later = today + [mail("c", "2026-12-22", "2026-12-22T14:20:00", "nachtrag")]
 check("dritter Lauf schließt an den Nachtrag an", plan("2026-12-22T17:00:00", later, bodies), ("nachtrag", "2026-12-22T14:00", False, "mail"))
 check("Tag nach spätem Nachtrag", plan("2026-12-23T18:30:00", today + [mail("n", "2026-12-22", "2026-12-22T17:20:00", "nachtrag")], bodies),
       ("briefing", "2026-12-22T17:00", True, "mail"))
-r = H.plan_window(utc("2026-12-22T14:00:00"), today, bodies.get)
+r = H.plan_window(utc("2026-12-22T14:00:00"), today, lambda e: bodies.get(e["uuid"]))
 check("Nachtrag liefert Basis und Hinweis", (r["base_sent_utc"][:16], "keine Mail senden" in r["hinweis"]), ("2026-12-22T11:39", True))
 match = lambda text: bool(H.SUBJ.match(text))
 check("beide Betreffs erkannt", (match("AI Social Pulse – Dein KI-Briefing für den 22.12.2026: X"), match("AI Social Pulse – Nachtrag zum KI-Briefing vom 22.12.2026: X"),
                                  match("AI Social Pulse – Test")), (True, True, False))
 
-# Versand
-one = [("2026-12-22T12:39:43+01:00", "Briefing A")]
-check("erste Mail des Tages erlaubt", S.second_mail_problem([], "Briefing A", "briefing"), None)
-check("zweites volles Briefing gesperrt", "Nachtrag" in (S.second_mail_problem(one, "Briefing B", "briefing") or ""), True)
-check("Nachtrag erlaubt", S.second_mail_problem(one, "Nachtrag B", "nachtrag"), None)
-check("zweites Briefing auf Wunsch", S.second_mail_problem(one, "Briefing B", "briefing", True), None)
-check("gleicher Betreff immer gesperrt", "NICHT erneut" in (S.second_mail_problem(one, "Briefing A", "nachtrag", True) or ""), True)
-with tempfile.TemporaryDirectory() as folder:
-    blob = b"%PDF-1.4 Test"
-    open(os.path.join(folder, "a.pdf"), "wb").write(blob)
-    info = {"file": "a.pdf", "sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob)}
-    check("Anhang geladen", S.load_attachment(folder, info)["name"], "a.pdf")
-    check("ohne Anhang", S.load_attachment(folder, None), None)
-    for name, broken in (("falsche Prüfsumme", {**info, "sha256": "0"}), ("fehlende Datei", {**info, "file": "b.pdf"})):
-        try:
-            S.load_attachment(folder, broken)
-            check(f"{name} bricht ab", "gesendet", "Abbruch")
-        except SystemExit:
-            check(f"{name} bricht ab", "Abbruch", "Abbruch")
+# Google-Archiv und Brevo zusammen
+exact = [{**mail("g", "2026-12-21", "2026-12-21T11:38:27"), "source": "google", "cutoff_utc": utc("2026-12-21T11:03:45")}]
+check("Google-Archiv kennt den Redaktionsschluss genau", plan("2026-12-22T11:55:54", exact, {}), ("briefing", "2026-12-21T11:03", True, "archiv"))
+os.environ.update(GOOGLE_MAIL_URL="https://script.google.com/macros/s/x/exec", GOOGLE_MAIL_KEY="k")
+row = {"kennung": "g1", "betreff": "AI Social Pulse – Nachtrag zum KI-Briefing vom 22.12.2026: X", "gesendet_utc": "2026-12-22T15:00:00.000Z", "redaktionsschluss_utc": "2026-12-22T14:30:00Z"}
+H.google = lambda action, data=None: {"ok": True, "mails": [row]} if action == "liste" else {"ok": True, "texte": {"g1": "Text aus dem Archiv"}}
+H.api = lambda path, key: (200, {"transactionalEmails": [{"subject": "AI Social Pulse – Dein KI-Briefing für den 22.12.2026: A", "date": "2026-12-22T12:39:43+01:00", "uuid": "b1"},
+                                                         {"subject": "Etwas anderes", "date": "2026-12-22T12:00:00+01:00", "uuid": "b2"}]})
+items, notes = H.list_briefings("schluessel", "x@example.org")
+check("beide Quellen zusammengeführt", ([(e["uuid"], e["source"], e["edition"]) for e in items], notes), ([("g1", "google", "nachtrag"), ("b1", "brevo", "briefing")], []))
+check("Text aus dem Google-Archiv", H.fetch(items[0], ""), "Text aus dem Archiv")
+H.google = lambda action, data=None: {"ok": False, "fehler": "Zeitüberschreitung"}
+items, notes = H.list_briefings("schluessel", "x@example.org")
+check("Google-Ausfall: Brevo zählt weiter", ([e["uuid"] for e in items], len(notes)), (["b1"], 1))
 
 print(f"{passed} bestanden, {len(failed)} fehlgeschlagen")
 for f in failed:
