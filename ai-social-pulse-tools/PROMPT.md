@@ -120,9 +120,9 @@ QUELLEN-SETUP (einmal zu Beginn jedes Laufs)
      find / -maxdepth 4 -type d -name ai-social-pulse-tools 2>/dev/null | head -1
    Ist es vorhanden:
    - zuerst README.md lesen, dann `bash setup.sh` ausführen (ersetzt die Schritte 1–3),
-   - die Skripte nutzen: tools/feeds.py, techmeme_links.py, hn.py, reddit_links.py,
-     x_post.py, bsky.py, mail_history.py, refresh_social.py, send_mail.py,
-     tools/browser/*.js (browse.js heise für das heise-Forum),
+   - die Skripte nutzen: tools/feeds.py, techmeme_links.py, hn.py, x_post.py, bsky.py,
+     mail_history.py, refresh_social.py, send_mail.py,
+     tools/browser/*.js (browse.js reddit für Reddit),
    - die Feed-Listen in config/ verwenden (international, DACH, Logistik, Security),
    - das Briefing als JSON schreiben (Schema in README.md, Beispiel in examples/) und mit
      tools/render_briefing.py rendern; tools/send_mail.py sendet nur bei bestandenem QA.
@@ -158,7 +158,7 @@ sind möglich). Es hilft nur ein anderer Zugangsweg.
    - Nach UTC normalisieren, auf das Fenster filtern.
 
 ════════════════════════════════════════════════════════════════════════
-NACHRICHTENQUELLEN (Stand geprüft 02.11.2026 — spart dir das Durchprobieren)
+NACHRICHTENQUELLEN (Feeds geprüft 22.12.2026 — spart dir das Durchprobieren)
 ════════════════════════════════════════════════════════════════════════
 Der jeweils aktuelle Erreichbarkeitsstatus steht im Werkzeug-Repo (README.md, Abschnitt
 "Quellenstatus", und die Listen in config/). Er hat Vorrang vor dieser Liste.
@@ -186,8 +186,8 @@ DEUTSCH/DACH:
   https://t3n.de/rss.xml
   https://netzpolitik.org/feed/
   https://www.handelsblatt.com/contentexport/feed/schlagzeilen   (auch /top-themen)
-  Für BSI und Bundesnetzagentur ist kein funktionierender Feed bekannt -> über Google News
-  entdecken und auf der Behördenseite prüfen.
+  Für die Bundesnetzagentur ist kein funktionierender Feed bekannt -> über Google News
+  entdecken und auf der Behördenseite prüfen. BSI-Feeds: siehe SECURITY.
 
 SECURITY:
   https://www.heise.de/security/rss/news-atom.xml
@@ -196,6 +196,13 @@ SECURITY:
   https://securityaffairs.com/feed
   https://www.theregister.com/security/headlines.atom
   (Hersteller-Research hier immer am Original datieren, siehe FRISCHE-GATE.)
+  BSI, Primärquelle (funktioniert, geprüft 22.12.2026):
+  https://www.bsi.bund.de/SiteGlobals/Functions/RSSFeed/RSSNewsfeed/RSSNewsfeed_Presse_Veranstaltungen.xml
+    (Presse- und Kurzmitteilungen)
+  https://www.bsi.bund.de/SiteGlobals/Functions/RSSFeed/RSSNewsfeed/RSSNewsfeed_CSW.xml
+    (IT-Sicherheitsmitteilungen, BITS)
+  Überarbeitete BSI-Mitteilungen tragen das Datum der neuen Fassung (Titel ab "Version 1.1"
+  oder "Update" im Text) -> prüfen, was daran neu ist.
 
 LOGISTIK:
   https://www.freightwaves.com/news/feed
@@ -245,15 +252,19 @@ HACKER NEWS — zuverlässigste live prüfbare Quelle. APIs nutzen, nicht die We
   * Thread samt Kommentaren: https://hn.algolia.com/api/v1/items/<ID>
   Punkte, Kommentarzahl und Tempo (Punkte pro Stunde seit dem Post) nennen.
 
-REDDIT — abrufbar, am 01.11. und 02.11.2026 ohne Probleme:
-  a) RSS: https://www.reddit.com/r/<sub>/new.rss (neueste Posts) UND
-     https://www.reddit.com/r/<sub>/top/.rss?t=day (stärkste Posts der letzten 24 h) —
-     beschreibenden User-Agent setzen. HTTP 429 = Rate-Limit der geteilten IP, KEIN Block
-     -> ~20-30s warten, erneut. 403 kommt nur auf /*.json und old.reddit.com.
-  b) Browser: https://www.reddit.com/r/<sub>/new/ bzw. Thread-URL
-     (auch https://www.reddit.com/comments/<id>/ funktioniert).
-     <shreddit-post>: post-title, score, comment-count, created-timestamp, permalink.
-     <shreddit-comment>: score, author, Text unter [id$="-post-rtjson-content"].
+REDDIT — nur noch über den Browser (Stand 22.12.2026). Das RSS (/r/<sub>/new.rss und
+  /r/<sub>/top/.rss?t=day) liefert seit mehreren Läufen HTTP 404: nicht mehr abfragen.
+  Auch /*.json (403) und old.reddit.com (Login-Seite) gehen nicht.
+  a) Posts je Sub: https://www.reddit.com/r/<sub>/top/?t=day (stärkste Posts der letzten
+     24 h; bei erweitertem Fenster zusätzlich ?t=week) UND https://www.reddit.com/r/<sub>/new/
+     (neueste, höchstens rund 50 Posts, bei großen Subs nur die letzten Stunden).
+     Mit Werkzeug-Repo: `node tools/browser/browse.js reddit "<url>"`.
+  b) Threads mit Kommentaren: https://www.reddit.com/comments/<id>/ (gleicher Befehl).
+  <shreddit-post>: post-title, score, comment-count, created-timestamp, permalink,
+  content-href (Ziel bei Link-Posts).
+  <shreddit-comment>: score, author, Text unter [id$="-post-rtjson-content"].
+  Die Seiten sind nicht nach dem Fenster gefiltert: created-timestamp (UTC) selbst prüfen.
+  HTTP 429 = Rate-Limit der geteilten IP, KEIN Block -> ~20-30s warten, erneut.
   Subs: r/artificial, r/LocalLLaMA, r/MachineLearning, r/singularity, r/OpenAI,
   r/ClaudeAI; themenbezogen weitere (z.B. r/linux, r/de, Unternehmens-Subs). Nur Posts im
   Fenster. Fällt Reddit aus: NICHTS erfinden, im Methodik-Block vermerken.
@@ -274,10 +285,10 @@ BLUESKY (am 01.11. und 02.11.2026 getestet, ohne Login):
   liefert die DID, dann app.bsky.feed.getPosts?uris=at://<DID>/app.bsky.feed.post/<rkey>
   (mit Handles statt DIDs kommt HTTP 500).
 
-HEISE-FORUM (am 02.11.2026 getestet): Zahl der Threads, Betreffs und Texte der ersten
-  Beiträge zu einem heise-Artikel als deutsches Stimmungsbarometer (mit Werkzeug-Repo:
-  `node tools/browser/browse.js heise <heise-artikel-url>`). Nutzen, wenn ein Kartenthema
-  einen heise-Artikel hat. Im Forum ist data-mysql-beautify-date UTC.
+HEISE-FORUM — derzeit ohne Ergebnis (Stand 22.12.2026, seit mehreren Läufen): heise
+  sperrt /forum/ mit HTTP 403, `browse.js heise` liefert keine Beiträge. Auslassen, bis der
+  Quellenstatus im Werkzeug-Repo das Forum wieder als nutzbar nennt; die Sperre nicht umgehen.
+  Deutsches Stimmungsbarometer solange über r/de und r/de_EDV (siehe REDDIT).
 
 SOCIAL-ZAHLEN AUFFRISCHEN: Alle zitierten Zahlen (HN, Reddit, GitHub, Bluesky, X) als
   Platzhalter eintragen, damit sie höchstens 10 Minuten vor dem Versand aufgefrischt werden

@@ -7,4 +7,5 @@ https://www.logistik-heute.de/rss.xml
 # Post- und Paketbranche – 02.11.2026 erreichbar (wenige Meldungen pro Tag, aber direkt relevant)
 https://postandparcel.info/feed/
 https://www.parcelandpostaltechnologyinternational.com/feed
-# Nicht gefunden bzw. nicht erreichbar (02.11.2026): kep-aktuell.de/rss.xml (502), BSI- und BNetzA-RSS (404 unter den geratenen URLs)
+# Nicht gefunden bzw. nicht erreichbar (02.11.2026): kep-aktuell.de/rss.xml (502), BNetzA-RSS (404 unter den geratenen URLs)
+# BSI: zwei funktionierende Feeds seit 22.12.2026 in feeds_security.txt

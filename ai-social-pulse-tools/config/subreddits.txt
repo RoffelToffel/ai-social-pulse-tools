@@ -1,7 +1,8 @@
-# Reddit-RSS je Sub (429 = Rate-Limit -> 20-30 s warten):
-#   https://www.reddit.com/r/<sub>/new.rss?limit=100      neueste Posts (lückenlos im Fenster)
-#   https://www.reddit.com/r/<sub>/top/.rss?t=day         stärkste Posts der letzten 24 h (getestet 02.11.2026)
-# Punkte/Kommentare liefert das RSS nicht -> Thread per browse.js reddit bzw. {rd:ID} auffrischen.
+# Reddit nur über den Browser (429 = Rate-Limit -> 20-30 s warten): node tools/browser/browse.js reddit "<url>"
+#   https://www.reddit.com/r/<sub>/top/?t=day     stärkste Posts der letzten 24 h (getestet 22.12.2026)
+#   https://www.reddit.com/r/<sub>/new/           neueste Posts, höchstens rund 50 (bei großen Subs nur einige Stunden)
+# Das RSS (new.rss und top/.rss?t=day) liefert HTTP 404 (Stand 22.12.2026).
+# Nicht nach dem Fenster gefiltert -> created (UTC) prüfen. Punkte/Kommentare vor dem Versand per {rd:ID} auffrischen.
 artificial
 LocalLLaMA
 MachineLearning
