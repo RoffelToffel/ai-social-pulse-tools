@@ -7,9 +7,13 @@
                      send_brevo.py verweigert dann den Versand)
     --embed-images   Bildmotive aus assets/motive/ direkt ins HTML einbetten (nur Vorschau,
                      Outlook zeigt eingebettete Daten-URIs nicht an)
+    --no-pdf         Kein Anhang: Aussortiertes und Methodik stehen vollständig in der Mail
 
 Erzeugt out/briefing.html (Outlook-tauglich), out/briefing.txt (Plaintext-Fallback) und
-out/meta.json (Betreff, Preheader, QA-Ergebnis). Exit-Code 0 = QA bestanden, 2 = QA-Fehler.
+out/meta.json (Betreff, Preheader, QA-Ergebnis, Anhang). Exit-Code 0 = QA bestanden, 2 = QA-Fehler.
+Sind Aussortiertes und Methodik lang, kommen sie vollständig in einen PDF-Anhang; in der Mail
+bleiben die wichtigsten Einträge, alle Titel und das Vorgemerkte. Lässt sich das PDF nicht
+erzeugen, steht alles in der Mail.
 Schema, Mini-Markup ([Text](URL), **fett**, _kursiv_) und Platzhalter ({hn:ID}, {hnp:ID},
 {hnrate:ID}, {rd:ID}, {gh:owner/repo}, {bs:handle/rkey}, {x:user/statusid}) sind in README.md
 beschrieben.
@@ -22,17 +26,22 @@ dieselbe Regel wie in brevo_history.py.
 import argparse
 import base64
 import datetime as dt
+import hashlib
 import html
 import json
 import os
 import re
+import subprocess
 import sys
 from zoneinfo import ZoneInfo
 
 UTC = dt.timezone.utc
 BERLIN = ZoneInfo("Europe/Berlin")
 BRAND = "AI Social Pulse"
-SUBJECT_PREFIX = "AI Social Pulse – Dein KI-Briefing für den {date}"
+SUBJECT_PREFIX = {"briefing": "AI Social Pulse – Dein KI-Briefing für den {date}",   # brevo_history.py erkennt beide Betreffs
+                  "nachtrag": "AI Social Pulse – Nachtrag zum KI-Briefing vom {date}"}
+TOP_DROPPED = 5            # so viele aussortierte Einträge stehen mit Grund in der Mail, wenn es einen Anhang gibt
+METHOD_WORDS_IN_MAIL = 150  # längere Methodik wandert in den Anhang
 SUBJECT_MAX = 110
 SOCIAL_MAX_AGE = dt.timedelta(minutes=10)
 WINDOW_END_TOLERANCE = dt.timedelta(minutes=2)
@@ -174,6 +183,14 @@ def qa_check(data, social, ref, qa, preview):
             qa.err(f"Pflichtfeld fehlt: {f}")
     if not re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", data.get("date", "")):
         qa.err("date muss TT.MM.JJJJ sein")
+    edition = data.get("edition", "briefing")
+    if edition not in SUBJECT_PREFIX:
+        qa.err("edition muss briefing oder nachtrag sein")
+    if edition == "nachtrag":
+        if not data.get("base_sent_utc"):
+            qa.err("Nachtrag ohne base_sent_utc (aus brevo_history.py window übernehmen)")
+        if not any(data.get(k) for k in ("cards", "shorts", "radar")):
+            qa.err("Nachtrag ohne neue Meldung – keine Mail senden, nur im Abschlussbericht berichten")
     now, start = parse_utc(data["now_utc"]), parse_utc(data["window_start_utc"])
     if not (now - dt.timedelta(hours=72, minutes=5) <= start < now):
         qa.err("window_start_utc muss vor now_utc liegen und höchstens 72 h zurückreichen")
@@ -231,15 +248,17 @@ def qa_check(data, social, ref, qa, preview):
         check_stamps("Kurzmeldung", s)
     for r in data.get("radar", []):
         check_stamps("Radar", r)
-    if not data.get("radar") and not data.get("radar_note"):
+    if edition == "briefing" and not data.get("radar") and not data.get("radar_note"):
         qa.err("Radar leer und radar_note fehlt")
     if len(data.get("running", [])) > 2:
         qa.err("„Läuft noch“ hat mehr als 2 Einträge")
     for r in data.get("running", []):
         if not r.get("timeline"):
             qa.warn(f"Läuft noch „{r.get('title', '?')}“: Mini-Zeitleiste fehlt")
-    if not data.get("dropped"):
+    if edition == "briefing" and not data.get("dropped"):
         qa.warn("Liste der aussortierten Themen ist leer")
+    if edition == "briefing" and not next_items(data):
+        qa.warn("next fehlt – Vorgemerktes steht dann nicht in der Mail, der nächste Lauf findet es nicht")
 
     fetched = social.get("fetched_utc")
     if not fetched:
@@ -268,7 +287,7 @@ def check_layout_fields(data, qa):
         qa.warn("Nicht jede Karte hat summary – statt der Übersichtstabelle erscheint die einfache TL;DR-Liste")
     elif cards and len(data.get("tldr", [])) > 4:
         qa.warn("tldr hat neben den summary-Feldern mehr als 4 Zeilen – Doppelungen mit der Übersicht prüfen")
-    if cards and not data.get("actions"):
+    if cards and not data.get("actions") and data.get("edition") != "nachtrag":
         qa.warn("actions fehlt – der Kasten „Heute prüfen“ entfällt")
     for a in data.get("actions") or []:
         if not a.get("text") or not (a.get("card") is None or 1 <= a["card"] <= len(cards)):
@@ -328,6 +347,36 @@ def load_images(root, embed):
     return cfg
 
 
+NEXT_HINT = re.compile(r"nächste[sn]?\s+Briefing", re.I)
+
+
+def next_items(data):
+    """Vorgemerktes fürs nächste Briefing: Feld next, sonst passende Methodik-Absätze (alte Fassung)."""
+    return data.get("next") or [m for m in data.get("method", []) if NEXT_HINT.search(m[:160])]
+
+
+def next_text(data):
+    items = data.get("next")
+    return ["**Vorgemerkt fürs nächste Briefing:** " + " · ".join(items)] if items else next_items(data)
+
+
+def method_rest(data):
+    """Methodik ohne das Vorgemerkte (das steht immer in der Mail)."""
+    return [m for m in data.get("method", []) if data.get("next") or m not in next_items(data)]
+
+
+def wants_attachment(data):
+    words = sum(len(LINK.sub(r"\1", m).split()) for m in method_rest(data))
+    return len(data.get("dropped", [])) > TOP_DROPPED or words > METHOD_WORDS_IN_MAIL
+
+
+def count_text(data):
+    names = (("cards", "Thema", "Themen"), ("shorts", "Kurzmeldung", "Kurzmeldungen"),
+             ("radar", "Meldung aus der Logistik", "Meldungen aus der Logistik"))
+    parts = [f"{len(data[k])} {one if len(data[k]) == 1 else many}" for k, one, many in names if data.get(k)]
+    return ", ".join(parts[:-1]) + " und " + parts[-1] if len(parts) > 1 else "".join(parts)
+
+
 def rel_text(rel):
     return " ".join(f"({i}) {x}" for i, x in enumerate(rel, 1)) if isinstance(rel, list) else rel or ""
 
@@ -353,6 +402,7 @@ def iter_texts(data):
     for d in data.get("dropped", []):
         yield from [d.get("title", ""), d.get("reason", "")]
     yield from data.get("method", [])
+    yield from data.get("next") or []
 
 
 # ------------------------------------------------------------------ HTML
@@ -397,7 +447,10 @@ def hbar(share, color, height=10):
 def split_lead(text):
     """„**Zwischentitel.** Rest“ -> (Zwischentitel, Rest); ohne fetten Anfang -> (None, Text)."""
     m = re.match(r"\*\*(.+?)\*\*\s*(.*)$", text or "", re.S)
-    return (m.group(1).rstrip(" .:"), m.group(2)) if m else (None, text or "")
+    if not m:
+        return None, text or ""
+    lead = m.group(1).strip().rstrip(":")
+    return (lead if re.search(r"\d\.$", lead) else lead.rstrip(".")), m.group(2)   # „21.12.“ behält den Punkt
 
 
 def split_points(rel):
@@ -471,6 +524,8 @@ def pulse_html(data, start, now):
     times = [parse_utc(s["utc"]) for k in ("cards", "shorts", "radar") for it in data.get(k, []) for s in it.get("stamps", [])]
     first = start.replace(minute=0, second=0, microsecond=0)
     hours = int((now - first).total_seconds() // 3600) + 1
+    if hours < 8:   # kurzer Nachtrag: zu wenige Balken für eine Aussage
+        return ""
     step = 1 if hours <= 30 else 2 if hours <= 54 else 3
     counts = [0] * ((hours + step - 1) // step)
     for t in times:
@@ -682,22 +737,104 @@ def reading_minutes(data):
     return max(round(words / 220), 1)
 
 
-def build_html(data, ctx, meta):
+def dropped_section(data, ctx, attachment):
+    items = data.get("dropped", [])
+    title = "🚫 Vom Frische-Gate aussortiert"
+    if not attachment:
+        return section(title, f"{len(items)} Einträge mit Grund") + dropped_html(items, ctx)
+    rest = items[TOP_DROPPED:]
+    more = p("<b>Außerdem aussortiert:</b> " + " · ".join(md_html(d["title"], ctx) for d in rest), 12, MUTED, "12px 0 0 0") if rest else ""
+    note = f"Die wichtigsten {TOP_DROPPED} von {len(items)}, alle mit Grund im Anhang" if rest else f"{len(items)} Einträge mit Grund"
+    return section(title, note) + dropped_html(items[:TOP_DROPPED], ctx) + more
+
+
+def method_section(data, ctx, meta, attachment):
+    lines = [html.escape(m) for m in meta["method_auto"]] + [md_html(m, ctx) for m in next_text(data)]
+    if attachment:
+        lines.append(f"<b>Im Anhang ({html.escape(attachment)}):</b> Abgleich mit den letzten Briefings, Besonderheiten bei Zeitstempeln, nicht "
+                     "erreichbare Quellen und alle aussortierten Themen mit Grund.")
+    else:
+        lines += [md_html(m, ctx) for m in method_rest(data)]
+    return section("🔬 Methodik") + "".join(p(m, 12, MUTED, "0 0 8px 0") for m in lines)
+
+
+def appendix_html(data, ctx, meta):
+    """Druckvorlage für den PDF-Anhang (nur Chromium, deshalb ohne Rücksicht auf Mailprogramme)."""
+    rows = "".join(f'<tr><td class="n">{n}</td><td class="t">{md_html(d["title"], ctx)}</td><td>{md_html(d["reason"], ctx)}</td></tr>'
+                   for n, d in enumerate(data.get("dropped", []), 1))
+    method = ""
+    for m in meta["method_auto"] + method_rest(data) + next_text(data):
+        lead, rest = split_lead(m)
+        if not lead:
+            lead, _, rest = m.partition(": ")
+        method += f"<dt>{md_html(lead, ctx)}</dt><dd>{md_html(rest, ctx)}</dd>"
+    return f"""<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>{BRAND}: Anhang zum Briefing vom {html.escape(data['date'])}</title>
+<style>
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; font: 9.5pt/1.5 'Segoe UI', Inter, Arial, sans-serif; color: {TEXT}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+header {{ background: {INK}; color: #fff; padding: 7mm 8mm; margin-bottom: 8mm; }}
+header b {{ font-size: 10pt; }} header b::before {{ content: ""; display: inline-block; width: 3mm; height: 3mm; margin-right: 2mm; background: {PULSE}; }}
+h1 {{ font-size: 20pt; line-height: 1.2; margin: 3mm 0 1mm; }} header p {{ margin: 0; color: #d5e1ec; }}
+h2 {{ font-size: 14pt; line-height: 1.25; color: {INK}; margin: 0 0 1mm; break-after: avoid; }} h2 + p {{ margin: 0 0 4mm; color: {MUTED}; break-after: avoid; }}
+table {{ width: 100%; border-collapse: collapse; margin-bottom: 9mm; }} thead {{ display: table-header-group; }}
+th {{ text-align: left; font-size: 8.5pt; color: {MUTED}; padding: 0 0 1.5mm; border-bottom: 0.5mm solid {INK}; }}
+td {{ vertical-align: top; padding: 2mm 0; border-bottom: 0.2mm solid {LINE}; }} tr {{ break-inside: avoid; }}
+.n {{ width: 8mm; font-weight: bold; color: {INK}; }} .t {{ width: 74mm; padding-right: 6mm; color: {INK}; font-weight: 600; }}
+dl {{ display: grid; grid-template-columns: 50mm 1fr; margin: 0; }}
+dt, dd {{ margin: 0; padding: 2.2mm 0; border-top: 0.2mm solid {LINE}; }} dt {{ padding-right: 6mm; font-weight: 600; color: {INK}; }}
+a {{ color: {BLUE}; }}
+</style></head><body>
+<header><b>{BRAND}</b><h1>Anhang zum Briefing vom {html.escape(data['date'])}</h1><p>Alle aussortierten Themen mit Grund und die vollständige Methodik</p></header>
+<h2>Vom Frische-Gate aussortiert</h2><p>{len(data.get('dropped', []))} Themen, die es nicht ins Briefing geschafft haben</p>
+<table><thead><tr><th></th><th>Thema</th><th>Grund</th></tr></thead><tbody>{rows}</tbody></table>
+<h2>Methodik</h2><p>Wie dieses Briefing entstanden ist und wo seine Grenzen liegen</p>
+<dl>{method}</dl>
+</body></html>"""
+
+
+def build_html(data, ctx, meta, attachment=None):
     now, start = parse_utc(data["now_utc"]), parse_utc(data["window_start_utc"])
     hours = (now - start).total_seconds() / 3600
     extended = is_extended(data, now, start)
+    follow_up = data.get("edition") == "nachtrag"
+    # brevo_history.py liest den Redaktionsschluss im nächsten Lauf aus dieser Zeile („Fenster … – …“)
     window = f"Fenster {fmt_dt(start)} – {fmt_dt(now)}" + (f" (erweitert auf {fmt_hours(hours)} h)" if extended else "")
     day = dt.datetime.strptime(data["date"], "%d.%m.%Y")
-    n = [len(data.get(k, [])) for k in ("cards", "shorts", "radar")]
-    counts = f"{n[0]} Themen, {n[1]} Kurzmeldungen, {n[2]} Meldungen aus der Logistik. Überblick in 2 Minuten, alles in etwa {reading_minutes(data)}."
+    long_date = f"{day.day}. {MONATE[day.month - 1]} {day.year}"
+    minutes = reading_minutes(data)
+    if follow_up:
+        base = parse_utc(data["base_sent_utc"]).astimezone(BERLIN) if data.get("base_sent_utc") else None
+        headline = f"Nachtrag, {long_date}"
+        counts = f"{count_text(data)}, neu seit {f'der Mail von {base:%H:%M} Uhr' if base else 'der letzten Mail'}. Lesezeit etwa {minutes} {'Minute' if minutes == 1 else 'Minuten'}."
+    else:
+        headline = f"{TAGE[day.weekday()]}, {long_date}"
+        counts = f"{count_text(data)}. Überblick in 2, alles in etwa {minutes} Minuten."
     disclosure = ("Offenlegung: Recherche und Text stammen von Claude, einem KI-Modell von Anthropic. Bei Anthropic-Themen besteht ein "
                   "möglicher Interessenkonflikt; die Einordnung dort ist bewusst nüchtern gehalten und folgt denselben Maßstäben wie "
                   "bei Wettbewerbern.")
-    cards = "".join(card_html(c, i, ctx) for i, c in enumerate(data["cards"], 1))
-    shorts = shorts_html(data["shorts"], ctx) if data.get("shorts") else p("Keine weiteren Kurzmeldungen.", 14, MUTED)
-    radar = radar_html(data.get("radar", []), ctx) + (p(md_html(data["radar_note"], ctx), 14, TEXT) if data.get("radar_note") else "")
-    running = "".join(running_html(r, ctx) for r in data.get("running", [])) or p("Keine.", 14, MUTED)
-    method = "".join(p(m, 12, MUTED, "0 0 8px 0") for m in meta["method_html"])
+    parts = []
+    if data.get("cards") or data.get("tldr"):
+        parts += [p("📌 TL;DR: die Lage auf einen Blick" if not follow_up else "📌 TL;DR: was neu ist", 27, INK, "24px 0 6px 0",
+                    "font-weight:bold;line-height:1.2;", head=True), tldr_html(data, ctx)]
+    parts += [actions_html(data, ctx), p(disclosure, 12, MUTED, "18px 0 0 0")]
+    # Im Nachtrag entfallen leere Abschnitte, im Briefing steht dort ausdrücklich, dass es nichts gab
+    if data.get("cards") or not follow_up:
+        since = f"Seit {fmt_dt(start)}" if extended or follow_up else "Aus den letzten 24 Stunden"
+        parts += [section("🟢 Frisch", f"{since}, sortiert nach Relevanz für P&amp;P-IT"), *(card_html(c, i, ctx) for i, c in enumerate(data["cards"], 1))]
+    if data.get("shorts") or not follow_up:
+        parts += [section("📰 Kurz notiert"), shorts_html(data["shorts"], ctx) if data.get("shorts") else p("Keine weiteren Kurzmeldungen.", 14, MUTED)]
+    if data.get("radar") or data.get("radar_note") or not follow_up:
+        image = motif_html(data.get("radar_image"), ctx) if data.get("radar") else ""
+        parts += [section("📦 Logistik- &amp; DHL-Radar"), image + ('<div style="font-size:18px;line-height:18px;">&nbsp;</div>' if image else ""),
+                  radar_html(data.get("radar", []), ctx), p(md_html(data["radar_note"], ctx), 14, TEXT) if data.get("radar_note") else ""]
+    if data.get("running") or not follow_up:
+        parts += [section("🗓️ Läuft noch", "Ältere Themen, die weiter wichtig sind"),
+                  "".join(running_html(r, ctx) for r in data.get("running", [])) or p("Keine.", 14, MUTED)]
+    if data.get("dropped") or not follow_up:
+        parts.append(dropped_section(data, ctx, attachment))
+    parts.append(method_section(data, ctx, meta, attachment))
+    content = "\n".join(x for x in parts if x)
     notice = tbl("<tr>" + td(p(md_html(data["notice"], ctx), 13, TEXT, "0"), "padding:10px 24px;", bg="#fdf3d3", cls="px") + "</tr>") if data.get("notice") else ""
     pre = html.escape(meta["preheader"]) + "&zwnj;&nbsp;" * 90
     return f"""<!DOCTYPE html>
@@ -727,30 +864,14 @@ td, p, a, span {{ {FONT} }}
 <table role="presentation" class="container" width="680" cellpadding="0" cellspacing="0" border="0" style="width:680px;border-collapse:collapse;">
  <tr><td class="px" bgcolor="{INK}" style="background-color:{INK};padding:26px 24px 22px 24px;">
   {logo_html()}
-  {p(f"{TAGE[day.weekday()]}, {day.day}. {MONATE[day.month - 1]} {day.year}", 32, "#ffffff", "0 0 4px 0", "font-weight:bold;line-height:1.2;", head=True)}
+  {p(headline, 32, "#ffffff", "0 0 4px 0", "font-weight:bold;line-height:1.2;", head=True)}
   {p(counts, 15, "#d5e1ec", "0 0 22px 0")}
   {pulse_html(data, start, now)}
   {p(f"{window} · Social-Stand {meta['social_stand']}", 12, "#b9cbdb", "14px 0 0 0")}
  </td></tr>
  <tr><td bgcolor="#ffffff" style="background-color:#ffffff;">{notice}</td></tr>
  <tr><td class="px" bgcolor="#ffffff" style="background-color:#ffffff;padding:4px 24px 30px 24px;">
-  {p("📌 TL;DR: die Lage auf einen Blick", 27, INK, "24px 0 6px 0", "font-weight:bold;line-height:1.2;", head=True)}
-  {tldr_html(data, ctx)}
-  {actions_html(data, ctx)}
-  {p(disclosure, 12, MUTED, "18px 0 0 0")}
-  {section("🟢 Frisch", f"Seit {fmt_dt(start)}, sortiert nach Relevanz für P&amp;P-IT" if extended else "Aus den letzten 24 Stunden, sortiert nach Relevanz für P&amp;P-IT")}
-  {cards}
-  {section("📰 Kurz notiert")}
-  {shorts}
-  {section("📦 Logistik- &amp; DHL-Radar")}
-  {motif_html(data.get("radar_image"), ctx) + ('<div style="font-size:18px;line-height:18px;">&nbsp;</div>' if motif_html(data.get("radar_image"), ctx) else "")}
-  {radar}
-  {section("🗓️ Läuft noch", "Ältere Themen, die weiter wichtig sind")}
-  {running}
-  {section("🚫 Vom Frische-Gate aussortiert", f"{len(data.get('dropped', []))} Einträge mit Grund")}
-  {dropped_html(data.get("dropped", []), ctx)}
-  {section("🔬 Methodik")}
-  {method}
+  {content}
  </td></tr>
  <tr><td class="px" bgcolor="{INK}" style="background-color:{INK};padding:18px 24px;">
   {p(f"{BRAND} · erstellt am {meta['rendered_local']}. Belegstufen: ✅ Primärquelle, 🟡 Sekundärquelle, 🔶 nur Aggregator, 🔒 Paywall oder Sperre. Zitate nur sinngemäß, Meinungen gekennzeichnet.", 12, "#b9cbdb", "0")}
@@ -771,11 +892,12 @@ def stamps_text(stamps, ctx):
     return "   " + " | ".join(out)
 
 
-def build_text(data, ctx, meta):
+def build_text(data, ctx, meta, attachment=None):
+    follow_up = data.get("edition") == "nachtrag"
     now, start = parse_utc(data["now_utc"]), parse_utc(data["window_start_utc"])
     T = lambda s: md_text(s, ctx)
     ext = f" (erweitert auf {fmt_hours((now - start).total_seconds() / 3600)} h)" if is_extended(data, now, start) else ""
-    L = [f"{BRAND.upper()} – Dein KI-Briefing für den {data['date']}",
+    L = [f"{BRAND.upper()} – {'Nachtrag zum KI-Briefing vom' if follow_up else 'Dein KI-Briefing für den'} {data['date']}",
          f"Fenster {fmt_dt(start)} – {fmt_dt(now)}{ext} · Social-Stand {meta['social_stand']}", "", "TL;DR"]
     if data["cards"] and all(c.get("summary") for c in data["cards"]):
         for i, c in enumerate(data["cards"], 1):
@@ -788,7 +910,9 @@ def build_text(data, ctx, meta):
         L += ["", "HEUTE PRÜFEN, FALLS IHR DIE PRODUKTE EINSETZT"]
         L += [f"[ ] {T(a['text'])}" + (f" (Thema {a['card']})" if a.get("card") else "") for a in data["actions"]]
     L += ["", "Offenlegung: Recherche und Text stammen von Claude (Anthropic). Bei Anthropic-Themen besteht ein "
-              "möglicher Interessenkonflikt.", "", "=== FRISCH ==="]
+              "möglicher Interessenkonflikt."]
+    if data["cards"] or not follow_up:   # im Nachtrag entfallen leere Abschnitte
+        L += ["", "=== FRISCH ==="]
     for c in data["cards"]:
         tag = "NEU" if c.get("status") == "new" else f"UPDATE (zuerst im Briefing vom {c.get('update_ref', '?')})"
         L += ["", f"{c.get('emoji', '')} {T(c['title'])}  [{tag}]", stamps_text(c["stamps"], ctx)]
@@ -807,11 +931,13 @@ def build_text(data, ctx, meta):
             L.append(f" - {t['label']}: {ctx.subst(t['ref'])}")
         L += [f" - {T(x)}" for x in soc.get("items", [])]
         L += [f"Relevanz für P&P-IT (Einordnung): {T(rel_text(c['relevance']))}", f"Meine Meinung: {T(c['opinion'])}"]
-    L += ["", "Kurz notiert:"]
+    if data.get("shorts") or not follow_up:
+        L += ["", "Kurz notiert:"]
     for s in data.get("shorts", []):
         L += [f" {s.get('emoji', '')} {T(s['text'])}", stamps_text(s["stamps"], ctx),
               "    Social: " + (T(s["social"]) if s.get("social") else "ohne Social-Echo")]
-    L += ["", "=== LOGISTIK- & DHL-RADAR ==="]
+    if data.get("radar") or data.get("radar_note") or not follow_up:
+        L += ["", "=== LOGISTIK- & DHL-RADAR ==="]
     for r in data.get("radar", []):
         L += [f" {r.get('emoji', '')} {T(r['text'])}", stamps_text(r["stamps"], ctx)]
         if r.get("relevance"):
@@ -819,16 +945,48 @@ def build_text(data, ctx, meta):
         L.append("    Social: " + (T(r["social"]) if r.get("social") else "ohne Social-Echo"))
     if data.get("radar_note"):
         L.append(" " + T(data["radar_note"]))
-    L += ["", "=== LÄUFT NOCH (älter) ==="]
+    if data.get("running") or not follow_up:
+        L += ["", "=== LÄUFT NOCH (älter) ==="]
     for r in data.get("running", []):
         L += ["", T(r["title"]), "   Auslöser: " + T(r.get("trigger", ""))]
         L += [f"   {t['date']} -> {T(t['event'])}" for t in r.get("timeline", [])]
         L += [T(r.get("text", "")), "Social: " + T(r.get("social", ""))]
-    L += ["", "=== VOM FRISCHE-GATE AUSSORTIERT ==="]
-    L += [f" x {T(d['title'])}: {T(d['reason'])}" for d in data.get("dropped", [])]
-    L += ["", "=== METHODIK ==="] + [f" - {m}" for m in meta["method_text"]]
+    dropped = data.get("dropped", [])
+    if dropped or not follow_up:
+        L += ["", "=== VOM FRISCHE-GATE AUSSORTIERT ==="]
+        L += [f" x {T(d['title'])}: {T(d['reason'])}" for d in (dropped[:TOP_DROPPED] if attachment else dropped)]
+        if attachment and dropped[TOP_DROPPED:]:
+            L.append(" Außerdem aussortiert (Gründe im Anhang): " + " · ".join(T(d["title"]) for d in dropped[TOP_DROPPED:]))
+    L += ["", "=== METHODIK ==="] + [f" - {m}" for m in meta["method_auto"]]
+    L += [f" - {T(m)}" for m in next_text(data) + ([] if attachment else method_rest(data))]
+    if attachment:
+        L.append(f" - Im Anhang ({attachment}): Abgleich, Besonderheiten bei Zeitstempeln, nicht erreichbare Quellen und alle aussortierten Themen mit Grund.")
     L += ["", "Belegstufen: ✅ Primärquelle · 🟡 Sekundärquelle · 🔶 nur Aggregator · [Paywall] = Paywall/Sperre"]
     return "\n".join(L)
+
+
+# ------------------------------------------------------------------ Anhang
+def make_appendix(data, ctx, meta, out, root):
+    """PDF mit allen aussortierten Themen und der Methodik. None, wenn es nicht gelingt – dann steht alles in der Mail."""
+    day = dt.datetime.strptime(data["date"], "%d.%m.%Y")
+    # nur ASCII im Namen: Brevo kodiert Umlaute in Dateinamen nicht richtig
+    name = f"AI-Social-Pulse_Anhang_{day:%Y-%m-%d}{'_Nachtrag' if data.get('edition') == 'nachtrag' else ''}.pdf"
+    src, pdf = os.path.join(out, "anhang.html"), os.path.join(out, name)
+    open(src, "w", encoding="utf-8").write(appendix_html(data, ctx, meta))
+    if os.path.exists(pdf):
+        os.remove(pdf)
+    blob, problem = b"", ""
+    try:
+        r = subprocess.run(["node", os.path.join(root, "tools", "browser", "pdf.js"), src, pdf,
+                            f"{BRAND}, Anhang zum Briefing vom {data['date']}"], capture_output=True, text=True, timeout=60)
+        blob = open(pdf, "rb").read() if r.returncode == 0 and os.path.exists(pdf) else b""
+        problem = (r.stderr or "keine Datei erzeugt").strip()[-200:]
+    except (OSError, subprocess.TimeoutExpired) as e:
+        problem = type(e).__name__
+    if not blob.startswith(b"%PDF-"):
+        ctx.qa.warn(f"PDF-Anhang nicht erzeugt ({problem}) – Aussortiertes und Methodik stehen vollständig in der Mail")
+        return None
+    return {"file": name, "sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob)}
 
 
 # ------------------------------------------------------------------ main
@@ -839,6 +997,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--preview", action="store_true")
     ap.add_argument("--embed-images", action="store_true")
+    ap.add_argument("--no-pdf", action="store_true")
     a = ap.parse_args()
     data = json.load(open(a.briefing, encoding="utf-8"))
     social = json.load(open(a.social, encoding="utf-8"))
@@ -853,7 +1012,8 @@ def main():
             qa.err(f"Bildmotiv „{key}“ steht nicht in config/images.json")
 
     topics = [t for t in data.get("subject_topics", []) if t]
-    subject = SUBJECT_PREFIX.format(date=data["date"]) + (": " + ", ".join(topics) if topics else "")
+    edition = data.get("edition", "briefing")
+    subject = SUBJECT_PREFIX.get(edition, SUBJECT_PREFIX["briefing"]).format(date=data["date"]) + (": " + ", ".join(topics) if topics else "")
     if not topics:
         qa.warn("subject_topics leer – Betreff ohne Top-Themen")
     if len(subject) > SUBJECT_MAX:
@@ -862,7 +1022,7 @@ def main():
     now, start = parse_utc(data["now_utc"]), parse_utc(data["window_start_utc"])
     sources = [name for key, name in (("hn", "HN-API"), ("reddit", "Reddit-DOM"), ("github", "GitHub"),
                                       ("bluesky", "Bluesky-API"), ("x", "X über fxtwitter")) if social.get(key)]
-    ext_note = " – erweitert, weil das letzte Briefing früher verschickt wurde" if is_extended(data, now, start) else ""
+    ext_note = " – erweitert, damit es an den Redaktionsschluss der letzten Mail anschließt" if is_extended(data, now, start) else ""
     auto_method = [f"Fenster: {fmt_dt(start)} bis {fmt_dt(now)} ({fmt_hours((now - start).total_seconds() / 3600)} h"
                    f"{ext_note}). Alle Zeiten in deutscher Ortszeit.",
                    f"Social-Zahlen ({', '.join(sources) or 'keine Platzhalter'}): Stand {fmt_dt(fetched)}, unmittelbar "
@@ -872,20 +1032,20 @@ def main():
         "preheader": md_text(data.get("preheader") or (data["tldr"][0] if data.get("tldr") else ""), ctx)[:180],
         "social_stand": fmt_dt(fetched),
         "rendered_local": fmt_dt(ref),
-        "method_html": [html.escape(m) for m in auto_method] + [md_html(m, ctx) for m in data.get("method", [])],
-        "method_text": auto_method + [md_text(m, ctx) for m in data.get("method", [])],
+        "method_auto": auto_method,
     }
-    html_out = build_html(data, ctx, meta)
-    text_out = build_text(data, ctx, meta)
+    os.makedirs(a.out, exist_ok=True)
+    attachment = make_appendix(data, ctx, meta, a.out, root) if wants_attachment(data) and not a.no_pdf and not qa.errors else None
+    html_out = build_html(data, ctx, meta, attachment and attachment["file"])
+    text_out = build_text(data, ctx, meta, attachment and attachment["file"])
     if re.search(r"display\s*:\s*(flex|grid)", html_out, re.I):
         qa.err("HTML enthält Flexbox/Grid")
     check_images(html_out, ctx, qa)
 
-    os.makedirs(a.out, exist_ok=True)
     open(os.path.join(a.out, "briefing.html"), "w", encoding="utf-8").write(html_out)
     open(os.path.join(a.out, "briefing.txt"), "w", encoding="utf-8").write(text_out)
     result = {
-        "subject": subject, "preheader": meta["preheader"], "date": data["date"],
+        "subject": subject, "preheader": meta["preheader"], "date": data["date"], "edition": edition, "attachment": attachment,
         "now_utc": data["now_utc"], "window_start_utc": data["window_start_utc"],
         "rendered_utc": ref.isoformat(), "social_fetched_utc": social.get("fetched_utc"),
         "qa_passed": not qa.errors, "preview_only": bool(preview),
@@ -895,6 +1055,8 @@ def main():
     json.dump(result, open(os.path.join(a.out, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"Betreff: {subject}")
     print(f"HTML {len(html_out)} Zeichen, Text {len(text_out)} Zeichen -> {a.out}")
+    if attachment:
+        print(f"Anhang: {attachment['file']} ({attachment['bytes'] // 1024} KB)")
     for w in qa.warnings:
         print("WARNUNG:", w)
     for q in qa.quotes:

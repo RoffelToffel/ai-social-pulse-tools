@@ -1,7 +1,7 @@
 {
  "date": "22.12.2026",
  "now_utc": "2026-12-22T11:55:54Z",
- "window_start_utc": "2026-12-21T11:38:27Z",
+ "window_start_utc": "2026-12-21T11:03:00Z",
  "window_extended": true,
  "subject_topics": [
   "Ivanti-Hack",
@@ -957,10 +957,6 @@
  ],
  "dropped": [
   {
-   "title": "Firmen verbieten Benchmarks ihrer Produkte (heise, 21.12., 19:24 MEZ)",
-   "reason": "Grundlage ist eine Stanford-Studie, deren PDF vom 08.12. stammt; heise berichtet nach."
-  },
-  {
    "title": "ENISA-Entwurf gegen KI-gestützte Angriffe: Entscheidung am selben Tag, Gegenmaßnahmen binnen 24 bis 48 Stunden (AD HOC NEWS, 22.12., 10:32 MEZ)",
    "reason": "Die Cloud Security Alliance berichtete schon am 20.12., das Original konnte ich nicht datieren. Für NIS2-Pflichten trotzdem vormerken: Stellungnahmen sind bis 21.01.2027 möglich."
   },
@@ -969,8 +965,20 @@
    "reason": "Das Urteil ist vom 03.12. (Az. 29 K 9445/26), den ersten Bericht konnte ich nicht datieren."
   },
   {
+   "title": "Kritische Lücken in Samba (CVE-2026-125632), Nextcloud (CVE-2026-155682), Apache Traffic Server und OpenWrt",
+   "reason": "Ohne KI-Bezug, Samba-Updates gibt es seit dem 17.12., den Nextcloud-Patch seit dem 12.11. Wer die Produkte betreibt, sollte trotzdem vor den Feiertagen patchen."
+  },
+  {
    "title": "Microsoft-Chef Nadella zu Cyberabwehr, EZB-Rat zu Bargeld, Telekom-KI-Gigafabrik, OpenAI-Vorfall EIM1, Keycloak-Lücken",
    "reason": "Alle im Briefing vom 21.12.; im Fenster gibt es nur Nachberichte. Eine Ausnahme ist die Bargeld-Debatte, deren Reddit-Echo in der Signal-Iduna-Karte steht."
+  },
+  {
+   "title": "Axios zu Anthropics Tempolimit, FT zu selbstverbessernder KI bis Sommer 2027, WSJ zu Googles KI-Suche und Werbung, Bloomberg zu gestohlener Rechenleistung und überlasteten Incident-Response-Teams",
+   "reason": "Artikelseiten gesperrt, Inhalt nur über Techmeme, Golem-Teaser oder Nachzieher gesehen; kein Beleg für eine eigene Meldung."
+  },
+  {
+   "title": "Firmen verbieten Benchmarks ihrer Produkte (heise, 21.12., 19:24 MEZ)",
+   "reason": "Grundlage ist eine Stanford-Studie, deren PDF vom 08.12. stammt; heise berichtet nach."
   },
   {
    "title": "Meta nutzt Muse-Chats für Werbung (u. a. Schneier on Security)",
@@ -999,10 +1007,6 @@
   {
    "title": "Ursache der Azure-Störung, Quality Jobs Act der EU",
    "reason": "Meldungen vom 16./17.12., bereits behandelt oder ohne neue Entwicklung."
-  },
-  {
-   "title": "Axios zu Anthropics Tempolimit, FT zu selbstverbessernder KI bis Sommer 2027, WSJ zu Googles KI-Suche und Werbung, Bloomberg zu gestohlener Rechenleistung und überlasteten Incident-Response-Teams",
-   "reason": "Artikelseiten gesperrt, Inhalt nur über Techmeme, Golem-Teaser oder Nachzieher gesehen; kein Beleg für eine eigene Meldung."
   },
   {
    "title": "Microsoft MAI Work Flash in Copilot Chat (AD HOC NEWS, 21.12., 23:43 MEZ)",
@@ -1037,10 +1041,6 @@
    "reason": "Kaiser: keine abrufbare Artikelseite. Studie: kein Bezug zu P&P."
   },
   {
-   "title": "Kritische Lücken in Samba (CVE-2026-125632), Nextcloud (CVE-2026-155682), Apache Traffic Server und OpenWrt",
-   "reason": "Ohne KI-Bezug, Samba-Updates gibt es seit dem 17.12., den Nextcloud-Patch seit dem 12.11. Wer die Produkte betreibt, sollte trotzdem vor den Feiertagen patchen."
-  },
-  {
    "title": "Angriffe auf Duke und Carnegie Mellon University sowie das Royal College of Surgeons (21.12.); Datenvorfälle bei Eurostar, IKEA, Nestlé, Coinbase, Yazio und Konami; Anklage gegen ShinyHunters",
    "reason": "Kein belegter KI-Bezug, teils schon an den Vortagen aussortiert."
   },
@@ -1062,19 +1062,16 @@
   }
  ],
  "method": [
-  "**Zweite Mail heute:** Das reguläre Briefing für den 22.12. ging bereits um 12:39 MEZ hinaus. Dieser Lauf wurde von Hand gestartet; nach den Regeln zählen Briefings vom selben Tag weder für das Fenster noch für den Abgleich. Recherche und Bewertung habe ich neu gemacht und die frühere Mail nur zur Vollständigkeitskontrolle gelesen. Die Themen überschneiden sich deshalb stark.",
-  "**Zeitfenster:** Es beginnt mit dem Versand des letzten Briefings (21.12., 12:38 MEZ) und endet mit dem Redaktionsschluss um 12:55 MEZ, zusammen 24,3 h. Das gestrige Briefing hatte um 12:03 MEZ Redaktionsschluss; Meldungen aus der Lücke bis 12:38 MEZ, etwa Nachberichte zur Telekom-Gigafabrik, habe ich gesehen, sie zählen nach der Regel aber nicht als frisch.",
+  "**Zeitfenster:** Es beginnt mit dem Redaktionsschluss des letzten Briefings (21.12., 12:03 MEZ) und endet um 12:55 MEZ, zusammen 24,9 h.",
   "**Entdeckung:** 32 Feeds aus dem Werkzeug-Repo (alle erreichbar), die Google-News-Standardabfragen plus gezielte Nachsuchen, der Techmeme-Feed, die Hacker-News-Suche, Reddit über den Browser, die Bluesky-Suche und X über fxtwitter. Rund 70 Artikelseiten habe ich geöffnet und ihre Zeitstempel geprüft.",
   "**Abgleich mit den Briefings vom 15. bis 21.12.:** Als Update laufen die KI-Angriffswelle mit Ivanti (zuerst 19.11.), das Abschalten über die Feiertage (18.12.), die KI-Werkzeugkette (18.12.), Anthropics Sperren (19.12.), die Chip-Exportkontrollen (09.11.), die Wallet d-you im Krypto-Umstieg (26.11.) und CJ Logistics (Radar 21.12.). Neu sind SAP/Pigment, OpenAIs GPT-6.2 Cyber und GPT-Ada, die übrigen Kurzmeldungen, bpost und USPS sowie beide Läuft-noch-Themen.",
   "**Aus dem gestrigen Briefing vorgemerkt:** Der Kongressbeschluss und Anthropics erster Tag im Nasdaq-100 stehen in den Karten. Chinas Warnung vor einem Silicon Curtain kam vor dem Fenster und ging in der neueren Reaktion auf. Der BKA-Fall ist aussortiert. Die Klage gegen OpenAI wegen eines Suizids im Libanon (Rest of World) trägt die Zeit 21.12., 12:03 MEZ und liegt damit vor dem Fenster. OpenAIs ausführlicher EIM1-Bericht steht weiter aus.",
   "**Zeitstempel mit Besonderheiten:** JFrog, Anthropic (Modelle, System Card, Forschungsbericht), OpenAI (GPT-6.2 Cyber) und Moonshot nennen nur das Datum. Ich nutze dafür den ersten Medienbericht, die Änderungszeit in den Seitendaten oder den ersten Hacker-News-Post und schreibe das ans Label. Ivantis Kundenhinweis ist ein laufend geändertes Dokument ohne Zeitstempel und dient nur als Beleg für den Inhalt. Die IACR-Stellungnahme trägt kein Datum; auf Hacker News tauchte sie am 21.12. um 23:56 MEZ auf.",
   "**Nur über Aggregatoren gesehen (🔶), nie als alleiniger Beleg:** der Pigment-Kaufpreis (CNBC über Techmeme) und die Axios-Kritik an Anthropics Tempolimit (über Techmeme). Bei Golem konnte ich nur die Feed-Teaser lesen (Signal Iduna, Khazna).",
-  "**Nach Redaktionsschluss erschienen oder erwartet (fürs nächste Briefing):** Bloomberg über KI-Kosten bei Perplexity und Harvey (13:00 MEZ), The Hacker News zu den Cyber-Fähigkeiten der neuen Modelle von Anthropic und OpenAI, t3n und The Register zu Apple, Kritik aus der EU und Japan sowie Kursverluste bei Chipaktien nach dem Kongressbeschluss (Techmeme), Trumps Unterschrift, Chinas konkrete Gegenmaßnahmen, die BSI-Bewertung zur Wallet d-you, der Neustart der Ivanti-Cloud und OpenAIs EIM1-Bericht.",
   "**In diesem Lauf nicht erreichbar:** Reddit-RSS (HTTP 404, daher Reddit über den Browser), heise-Forum (HTTP 403, deshalb kommt das deutsche Stimmungsbild von r/de und r/de_EDV), golem.de-Artikel (Einwilligungsseite), derstandard.at (nur Anfang lesbar), reuters.com, bloomberg.com, ft.com, wsj.com, axios.com, cnbc.com und investor.asml.com (403), techmeme.com-Seiten (403, Feed ging), therobotreport.com (Bot-Check), deskmodder.de, aastocks.com, newsroom.fedex.com, finextra.com und fox40.com. Google News lieferte zeitweise HTTP 429.",
   "**Zahlen ohne Platzhalter:** Mengen- und Kursangaben stammen aus den verlinkten Quellen, die Kommentare habe ich zwischen etwa 13:00 und 13:30 MEZ gelesen. JFrogs Zahlen zu skills.sh haben den Stand 22.12., Ivantis IP-Liste den Stand 21.12., 18:15 MEZ.",
   "**Privatsphäre und Zitate:** Aussagen gebe ich nur sinngemäß wieder. Privatpersonen und ihre Handles nenne ich nicht, auch nicht die Autoren viel gelesener Posts. Alle Quellen sind öffentlich; Aussagen zu P&P-IT sind meine allgemeine Einordnung und beruhen nicht auf internem Wissen."
  ],
- "notice": "Heute kommt das Briefing zweimal: Das reguläre ging um 12:39 MEZ hinaus, dieses stammt aus einem von Hand gestarteten zweiten Lauf.",
  "actions": [
   {
    "text": "**Ivanti und Click:** dort hinterlegte Zugangsdaten erneuern, nicht auf den Neustart warten.",
@@ -1097,5 +1094,15 @@
    "card": 5
   }
  ],
- "radar_image": "logistik"
+ "radar_image": "logistik",
+ "next": [
+  "Bloomberg über KI-Kosten bei Perplexity und Harvey (13:00 MEZ)",
+  "The Hacker News zu den Cyber-Fähigkeiten der neuen Modelle von Anthropic und OpenAI",
+  "Kritik aus der EU und Japan sowie Kursverluste bei Chipaktien nach dem Kongressbeschluss (Techmeme)",
+  "Trumps Unterschrift unter das Exportgesetz und Chinas konkrete Gegenmaßnahmen",
+  "BSI-Bewertung zur Wallet d-you",
+  "Neustart der Ivanti-Cloud",
+  "OpenAIs ausführlicher EIM1-Bericht"
+ ],
+ "edition": "briefing"
 }

@@ -1,0 +1,135 @@
+{
+ "date": "22.12.2026",
+ "edition": "nachtrag",
+ "base_sent_utc": "2026-12-22T08:35:00Z",
+ "now_utc": "2026-12-22T11:55:54Z",
+ "window_start_utc": "2026-12-22T08:00:00Z",
+ "window_extended": false,
+ "subject_topics": [
+  "Ivanti ohne Neustart-Termin",
+  "USPS-Vorfall"
+ ],
+ "preheader": "Ivanti nennt keinen Termin für den Neustart, Apple schließt eine ausgenutzte Lücke, USPS untersucht einen Vorfall",
+ "tldr": [
+  "📰 **Kurz:** Apple schließt eine ausgenutzte iPhone-Lücke · Metas Agenten reden miteinander",
+  "📦 **Radar:** USPS untersucht einen Vorfall, nachdem Erpresser den Diebstahl von Datenbanken behauptet haben"
+ ],
+ "actions": [
+  {
+   "text": "**Ivanti:** Notbetrieb für das Ticketsystem auf mehrere Tage auslegen.",
+   "card": 1
+  },
+  {
+   "text": "**Verwaltete iPhones:** iOS 27.3.1 noch vor den Feiertagen verteilen."
+  }
+ ],
+ "cards": [
+  {
+   "status": "update",
+   "update_ref": "19.11.",
+   "emoji": "🔑",
+   "company": "Ivanti",
+   "title": "Ivanti: kein Termin für den Neustart, auch keine Exporte offener Tickets",
+   "stamps": [
+    {
+     "utc": "2026-12-22T11:26:00Z",
+     "url": "https://www.theregister.com/security/2026/12/22/ivanti-down-and-out-pulls-it-service-management-cloud-offline-after-ai-powered-attack/5318108",
+     "label": "The Register",
+     "level": "secondary"
+    },
+    {
+     "utc": "2026-12-22T11:11:31Z",
+     "url": "https://www.bleepingcomputer.com/news/security/ivanti-suspends-itsm-cloud-environments-after-ai-powered-cyberattack/",
+     "label": "BleepingComputer",
+     "level": "secondary"
+    }
+   ],
+   "trigger_note": "Die Abschaltung selbst stand schon im Briefing von heute früh. Neu sind die Angaben zu Neustart, Ausweichbetrieb und Exporten.",
+   "body": [
+    "**Was neu ist.** Laut The Register gibt es weiter keinen Termin für den Neustart. Auf die Ausweich-Infrastruktur lässt sich wegen der Art des Angriffs nicht umschalten, und Exporte offener Tickets oder Backups stellt Ivanti vorerst nicht bereit. BleepingComputer bestätigt, dass alle Cloud-Umgebungen betroffen sind."
+   ],
+   "social": {
+    "ampel": null,
+    "basis": "",
+    "threads": [],
+    "items": [
+     "Seit heute früh kam kaum neues Echo dazu: Auf Hacker News fand ich weiter keinen Thread."
+    ]
+   },
+   "relevance": [
+    "Wer Ivanti ITSM nutzt, auch über Dienstleister, sollte den Notbetrieb auf mehrere Tage auslegen, nicht auf Stunden.",
+    "Offene Störungen und Changes aus E-Mails und Monitoring rekonstruieren, statt auf einen Export zu warten."
+   ],
+   "opinion": "Ohne Export zeigt sich, wie abhängig ein Betrieb von seinem Ticketsystem ist. Eine tägliche Kopie der offenen Tickets außerhalb der Cloud kostet wenig und hilft genau an solchen Tagen.",
+   "short": "Ivanti nennt keinen Termin für den Neustart",
+   "category": "Sicherheit",
+   "relevance_level": "hoch",
+   "image": null,
+   "summary": "Die ITSM-Cloud bleibt abgeschaltet, auf die Ausweich-Infrastruktur kann Ivanti nicht umschalten. Exporte offener Tickets stellt der Hersteller vorerst nicht bereit.",
+   "facts": [],
+   "timeline": []
+  }
+ ],
+ "shorts": [
+  {
+   "emoji": "🍏",
+   "company": "Apple",
+   "text": "**Apple schließt eine bereits ausgenutzte iPhone-Lücke.** iOS 27.3.1 und weitere Updates beheben CVE-2026-145459 in MobileBackup, die laut Apple bei gezielten Angriffen ausgenutzt wurde. Gemeldet haben sie das Citizen Lab und, bemerkenswert, auch Cybersicherheitsmodelle von OpenAI. Eine weitere Lücke in der Krypto-Bibliothek boringssl fanden unter anderem OpenAI Codex Security und Anthropic Research (Offenlegung). Relevant für P&P-IT: verwaltete iPhones und iPads noch vor den Feiertagen aktualisieren.",
+   "stamps": [
+    {
+     "utc": "2026-12-22T08:26:00Z",
+     "url": "https://www.heise.de/news/Apple-gibt-iOS-27-3-1-und-weitere-Updates-raus-Patch-fuer-ausgenutzte-Luecke-11568892.html",
+     "label": "heise",
+     "level": "secondary"
+    }
+   ],
+   "social": null
+  },
+  {
+   "emoji": "🤝",
+   "company": "Meta",
+   "text": "**Metas Agenten sollen miteinander reden.** Mit dem Muse Network können sich die KI-Agenten verschiedener Personen im Hintergrund abstimmen, laut Meta über einen verschlüsselten Kanal, etwa zu Reiseplänen, Terminen oder gemeinsamen Projekten. Gemeinsame Bereiche (Spaces) sind neu, WhatsApp soll folgen. Dieselbe Frage stellt sich bei Agent-zu-Agent-Schnittstellen im Unternehmen: Wer haftet, wenn zwei Agenten etwas vereinbaren?",
+   "stamps": [
+    {
+     "utc": "2026-12-22T10:41:22Z",
+     "url": "https://www.theverge.com/tech/1060822/meta-muse-agent-network-shared-spaces",
+     "label": "The Verge",
+     "level": "secondary"
+    },
+    {
+     "utc": "2026-12-22T08:00:27Z",
+     "url": "https://t3n.de/news/muse-network-ki-agenten-kommunizieren-miteinander-1779673/",
+     "label": "t3n",
+     "level": "secondary"
+    }
+   ],
+   "social": null
+  }
+ ],
+ "radar": [
+  {
+   "emoji": "📬",
+   "company": "USPS",
+   "text": "**US-Post untersucht einen Sicherheitsvorfall.** Der United States Postal Service bestätigt einen Vorfall, spricht von Eindämmung und sieht keine Hinweise auf einen breiten Angriff; die Systeme laufen. Eine Erpressergruppe namens The Cabal behauptet seit dem 19.12., Datenbanken erbeutet zu haben, darunter Daten des Geschäftskundendienstes PostalOne und mindestens 5.700 Passwörter im Klartext. Proben hat sie nicht veröffentlicht, unabhängig bestätigt ist nichts. Auch hier ist kein KI-Bezug belegt.",
+   "stamps": [
+    {
+     "utc": "2026-12-22T10:13:21Z",
+     "url": "https://www.itpro.com/cybersecurity/usps-cyber-attack-postal-service-launches-probe-following-hacker-breach-claims",
+     "label": "ITPro",
+     "level": "secondary"
+    }
+   ],
+   "relevance": "Innerhalb weniger Tage stehen mit bpost und USPS zwei Postunternehmen unter Druck, mitten im Peak. ITPro weist auf das Folgerisiko hin: Echte Sendungsdaten machen Phishing im Namen von Zustellern glaubwürdiger. Geschäftskunden-Portale verdienen denselben Schutz wie interne Systeme.",
+   "social": "r/USPS: [{rd:1yqm3pz}](https://www.reddit.com/comments/1yqm3pz/), überwiegend resignierte Witze. Bluesky, Reuters-Post: {bs:reuters.com/3n57z2xmqrt24}."
+  }
+ ],
+ "running": [],
+ "dropped": [],
+ "next": [
+  "Neustart der Ivanti-Cloud",
+  "BSI-Bewertung zur Wallet d-you"
+ ],
+ "method": [
+  "**Abgleich:** Aufgenommen ist nur, was im Briefing von heute früh noch nicht stand oder sich seither geändert hat."
+ ]
+}
