@@ -33,11 +33,11 @@ python3 -I tools/feeds.py --now <JETZT> --since <START> --out out/news.json \
 python3 -I tools/feeds.py --now <JETZT> --since <START> --out out/discovery.json --file config/discovery_gnews.txt
 python3 -I tools/techmeme_links.py               # Original-URLs – Datum in der URL prüfen!
 python3 -I tools/hn.py search <START> 20 AI OpenAI Anthropic Claude Gemini DeepSeek LLM
-for sub in $(grep -v '^#' config/subreddits.txt); do   # je Sub: neueste und stärkste Posts
-  python3 -I tools/feeds.py --now <JETZT> --since <START> --out out/reddit_$sub.json \
-      "https://www.reddit.com/r/$sub/new.rss?limit=100" "https://www.reddit.com/r/$sub/top/.rss?t=day"
-  sleep 3
-done
+for sub in $(grep -v '^#' config/subreddits.txt); do   # Reddit nur im Browser (RSS: HTTP 404), zusammen rund 1 min
+  node tools/browser/browse.js reddit "https://www.reddit.com/r/$sub/top/?t=day" > out/reddit_${sub}_top.json &   # stärkste Posts der letzten 24 h
+  node tools/browser/browse.js reddit "https://www.reddit.com/r/$sub/new/" > out/reddit_${sub}_new.json &         # neueste, höchstens rund 50
+  wait; sleep 3
+done                                             # nicht gefiltert: Feld created (UTC) gegen das Fenster prüfen
 
 # Verifizieren
 node tools/browser/batchmeta.js out/verify_urls.txt out/verify.json 4 8   # Zeitstempel + Absätze
@@ -47,11 +47,11 @@ node tools/browser/links.js <artikel-url> "<regex für Primärquelle>"
 # Social
 python3 -I tools/hn.py item <id> 40
 node tools/browser/browse.js reddit https://www.reddit.com/comments/<id>/
-python3 -I tools/reddit_links.py "https://www.reddit.com/r/<sub>/new.rss?limit=100" <post_id>
+node tools/browser/links.js https://www.reddit.com/comments/<id>/ '^https?://(?!.*redd)'   # externe Links eines Textposts; bei Link-Posts Feld url
 node tools/browser/links.js <artikel-url> "x\\.com|twitter\\.com"   # X-Post hinter einer Meldung finden
 python3 -I tools/x_post.py https://x.com/<user>/status/<id>
 python3 -I tools/bsky.py "<Begriff>" --since-unix <START>
-node tools/browser/browse.js heise <heise-artikel-url> 2500 8       # heise-Forum: Threads + erste Beiträge
+# node tools/browser/browse.js heise <heise-artikel-url> 2500 8     # heise-Forum: derzeit ohne Ergebnis (HTTP 403, siehe Quellenstatus)
 
 # Bauen, prüfen, senden
 #   -> out/briefing.json schreiben (Schema unten, Beispiel: examples/briefing_2026-12-22.json)
@@ -73,7 +73,7 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
 | `tools/feeds.py` | RSS/Atom per ElementTree (CDATA-sicher), UTC-Normalisierung, Fensterfilter (`--since`/`--hours`), 429-Retry |
 | `tools/techmeme_links.py` | Original-Links hinter Techmeme-Einträgen |
 | `tools/hn.py` | HN-Suche (Algolia, mit Punkten/h) und Thread mit exaktem Zeitstempel (Firebase) |
-| `tools/reddit_links.py` | Externe Links aus Reddit-RSS-Einträgen |
+| `tools/reddit_links.py` | Externe Links aus Reddit-RSS-Einträgen; derzeit ohne Funktion, weil das RSS HTTP 404 liefert (Stand 22.12.2026). Ersatz: `links.js` mit der Thread-URL |
 | `tools/x_post.py` | X-Post live über den fxtwitter-Spiegel prüfen (Zeitstempel, Text, Likes) |
 | `tools/bsky.py` | Bluesky-Suche ohne Login (`api.bsky.app`) |
 | `google/Code.gs` | Apps Script für den Versand über das eigene Gmail-Konto, mit Archiv in einer Tabelle; Einrichtung in `google/ANLEITUNG.md` |
@@ -84,7 +84,7 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
 | `tools/send_brevo.py`, `tools/brevo_history.py` | Alte Namen, rufen `send_mail.py` und `mail_history.py` auf |
 | `tools/shrink_images.py` | Verkleinert neue Bildmotive auf rund ein Fünftel |
 | `tools/browser/pdf.js` | Druckt den Anhang als A4-PDF; `render_briefing.py` ruft es selbst auf |
-| `tools/browser/*.js` | Playwright-Helfer (`browse.js` mit den Modi text, html, meta, reddit und heise; `batchmeta.js`; `gh_commits.js`; `links.js`), gemeinsamer Start in `common.js`; `meta` und `batchmeta` fallen bei Seiten ohne `<p>`-Absätze auf den Text des Artikel-Containers zurück (Feld `parasSource`) |
+| `tools/browser/*.js` | Playwright-Helfer (`browse.js` mit den Modi text, html, meta, reddit und heise, letzterer derzeit ohne Ergebnis; `batchmeta.js`; `gh_commits.js`; `links.js`), gemeinsamer Start in `common.js`; `meta` und `batchmeta` fallen bei Seiten ohne `<p>`-Absätze auf den Text des Artikel-Containers zurück (Feld `parasSource`) |
 | `tools/browser/motive.js` | Zeichnet die Bildmotive nach `assets/motive/` (SVG im Code, PNG in doppelter Auflösung) |
 | `tests/*.py` | `render_test.py` prüft Renderer, Nachtrag, Anhang und QA-Regeln, `history_test.py` Fensterregel und Historie, `send_test.py` den Versand mit 20.000 simulierten Störungen (`python3 -I tests/…`), `google_script_test.js` das Apps Script (`node tests/…`); alle ohne Netz |
 | `config/*` | Feed-Listen (international, DACH, Logistik, Security), Google-News-Abfragen, Subreddits, Fallback-Adressen, Bildmotive (`images.json`) |
@@ -264,18 +264,30 @@ Nachtrag und Anhang: `tests/history_test.py`, `window` und `recent` gegen die ec
 Google-Dienste, Versandlogik mit simulierten Störungen. Noch nicht geprüft: das Skript in einem echten
 Google-Konto, die Darstellung in einem echten Outlook und die Zustellung mit PDF-Anhang.
 
-## Quellenstatus (Stand 02.11.2026)
+## Quellenstatus (Stand 22.12.2026)
 
-**Funktionieren:** alle Feeds in `config/` (Ausnahme unten), Hacker-News-APIs, Reddit (RSS
-inkl. `top/.rss?t=day` und Browser), fxtwitter-API, Bluesky über `api.bsky.app` (Suche,
+Am 22.12.2026 geprüft: alle Feeds in `config/`, Reddit und das heise-Forum. Die übrigen Angaben
+stammen vom 01.11. und 02.11.2026.
+
+**Funktionieren:** alle Feeds in `config/` (am 22.12. alle erreichbar), darunter neu zwei des BSI
+(Presse- und Kurzmitteilungen, IT-Sicherheitsmitteilungen; in `config/feeds_security.txt`),
+Hacker-News-APIs, Reddit im Browser (`browse.js reddit` mit `/r/<sub>/top/?t=day`, `/r/<sub>/new/`
+oder einer Thread-URL), fxtwitter-API, Bluesky über `api.bsky.app` (Suche,
 `getProfile`, `getPosts`), Yonhap, The Star (Reuters-Spiegelung), GitHub-Webseiten im
 Browser, Brevo-API (Versand, Events, Historie, Kontingent), lore.kernel.org (Atom-Suche, z. B.
 `https://lore.kernel.org/lkml/?q=f%3Atorvalds+d%3A20261101..20261102&x=A`, und `/raw`-Mails),
 WordPress-API für wordpress.com-Blogs (`https://public-api.wordpress.com/rest/v1.1/sites/<blog>/posts/`),
-Hugging-Face-API (`https://huggingface.co/api/models/<owner>/<repo>` mit `createdAt`),
-heise-Forum im Browser.
+Hugging-Face-API (`https://huggingface.co/api/models/<owner>/<repo>` mit `createdAt`).
 
-**Wackelig:** ZDNet-RSS (01.11. ok, 02.11. HTTP 403); heise.de- und 404media.co-Artikelseiten
+**Ausgefallen, seit mehreren Läufen (Stand 22.12.2026):**
+- **Reddit-RSS:** `/r/<sub>/new.rss` und `/r/<sub>/top/.rss?t=day` liefern HTTP 404. Reddit geht nur
+  noch über den Browser.
+- **heise-Forum:** `browse.js heise` ist derzeit ohne Ergebnis (`threads` leer), weil heise `/forum/` mit
+  HTTP 403 („Request blocked“) beantwortet. Artikel und Feeds gehen weiter. Die Sperre kommt von heise, nicht
+  vom Agent-Proxy, und greift mit und ohne den User-Agent aus `common.js`; im Skript ist nichts zu reparieren.
+  Sperre nicht umgehen, das deutsche Stimmungsbild stattdessen über r/de und r/de_EDV holen.
+
+**Wackelig:** ZDNet-RSS (01.11. ok, 02.11. HTTP 403, 22.12. ok); heise.de- und 404media.co-Artikelseiten
 im Browser gelegentlich Verbindungsabbruch (die Feeds gehen); Handelsblatt-Artikel wechseln
 im Tagesverlauf Titel und Aufbau.
 
@@ -287,7 +299,7 @@ help.openai.com und openai.com/index/* (Cloudflare), bloomberg.com-Artikelseiten
 seit 02.11. zusätzlich: terrytao.wordpress.com im Browser (Bot-Check; WordPress-API nutzen),
 labs.cloudsecurityalliance.org und restofworld.org (Bot-Check), golem.de-Artikelseiten
 (Einwilligungsseite; Teaser aus dem Feed nutzen), deutschlandfunk.de und zeit.de (Artikeltext
-nicht extrahierbar), kep-aktuell.de-RSS (502). Für BSI und Bundesnetzagentur ist noch kein
+nicht extrahierbar), kep-aktuell.de-RSS (502). Für die Bundesnetzagentur ist noch kein
 funktionierender Feed bekannt.
 
 ## Stolpersteine
@@ -301,11 +313,18 @@ funktionierender Feed bekannt.
   CrowdStrike-Befund vom 29.10. als „neu“. Datum immer im Blog des Herstellers prüfen.
 - **Gastbeiträge:** Blog-Inhaber ist nicht gleich Autor (02.11.: Frank Calegari auf Terence
   Taos Blog). Autor im Beitrag bzw. in der WordPress-API prüfen.
-- **Reddit 429** ist ein Rate-Limit der geteilten IP, kein Block: 20–30 s warten.
+- **Reddit 429** ist ein Rate-Limit der geteilten IP, kein Block: 20–30 s warten. Bei HTTP 404 vom RSS hilft
+  Warten nicht, dann den Browser nutzen.
+- **Reddit im Browser** filtert nicht nach dem Fenster: `created` (UTC) selbst prüfen. `/new/` liefert höchstens
+  rund 50 Posts, am 22.12.2026 waren das bei r/ClaudeAI nur die letzten 4 h, bei r/OpenAI und r/LocalLLaMA
+  10 bis 11 h. Für das ganze Fenster `top/?t=day` nehmen, bei erweitertem Fenster zusätzlich `top/?t=week`.
+- **BSI-Feeds:** Überarbeitete Mitteilungen tragen das Datum der neuen Fassung (Titel ab „Version 1.1“ oder
+  „Update“ im Text; so steht die Pressemitteilung vom 13.10.2026 mit dem 03.11. im Feed). Vor der Aufnahme
+  prüfen, was daran neu ist.
 - **Bluesky:** `getPosts` braucht DIDs; mit Handles in `at://`-URIs kommt HTTP 500.
   `refresh_social.py` löst Handles per `getProfile` auf.
-- **heise-Forum:** `data-mysql-beautify-date` ist UTC, das `title`-Attribut Ortszeit.
-  Autorennamen nicht ins Briefing übernehmen (`browse.js heise` gibt sie nicht aus).
+- **heise-Forum** (derzeit gesperrt, siehe Quellenstatus): `data-mysql-beautify-date` ist UTC, das
+  `title`-Attribut Ortszeit. Autorennamen nicht ins Briefing übernehmen (`browse.js heise` gibt sie nicht aus).
 - **Brevo-Events hängen manchmal hinterher:** Am 02.11.2026 war die Mail nach 3 s zugestellt,
   die Events-API zeigte „delivered“ aber erst nach ~22 min (am 01.11. nach ~60 s). Nach
   HTTP 201 nie erneut senden; das Tageskontingent unter `/v3/account` sinkt schon mit der
