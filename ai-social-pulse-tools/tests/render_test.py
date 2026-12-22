@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Prüft tools/render_briefing.py ohne Netz: Layout, Rückfall ohne neue Felder, QA-Regeln und Bilder.
+
+  python3 -I tests/render_test.py      Exit-Code 0 = alles bestanden
+
+Social-Zahlen werden aus den Platzhaltern der Beispiele erzeugt; geschrieben wird nur in einen
+temporären Ordner.
+"""
+import copy
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+PH = re.compile(r"\{(hn|hnp|hnrate|rd|gh|bs|x):([^}\s]+)\}")
+NEW = json.load(open(os.path.join(ROOT, "examples", "briefing_2026-12-22.json"), encoding="utf-8"))
+OLD = json.load(open(os.path.join(ROOT, "examples", "briefing_2026-11-01.json"), encoding="utf-8"))
+failed, passed = [], 0
+
+
+def fake_social(data, age_minutes=0):
+    fetched = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=age_minutes)
+    s = {"hn": {}, "reddit": {}, "github": {}, "bluesky": {}, "x": {}, "fetched_utc": fetched.isoformat()}
+    for kind, key in PH.findall(json.dumps(data, ensure_ascii=False)):
+        if kind.startswith("hn"):
+            s["hn"][key] = {"score": 1234, "comments": 56, "time": 1797900000}
+        elif kind == "rd":
+            s["reddit"][key] = {"score": "1.2k", "comments": "7"}
+        elif kind == "gh":
+            s["github"][key] = {"stars": 12551, "forks": 3}
+        else:
+            s["bluesky" if kind == "bs" else "x"][key] = {"likes": 9, "reposts": 1}
+    return s
+
+
+def render(data, social=None, *options):
+    with tempfile.TemporaryDirectory() as t:
+        path = lambda n: os.path.join(t, n)
+        json.dump(data, open(path("b.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        json.dump(social or fake_social(data), open(path("s.json"), "w", encoding="utf-8"))
+        r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "render_briefing.py"), path("b.json"),
+                            "--social", path("s.json"), "--out", t, *options], capture_output=True, text=True)
+        read = lambda n: open(path(n), encoding="utf-8").read() if os.path.exists(path(n)) else ""
+        return r.returncode, r.stdout + r.stderr, read("briefing.html"), json.loads(read("meta.json") or "{}")
+
+
+def check(name, ok, info=""):
+    global passed
+    if ok:
+        passed += 1
+    else:
+        failed.append(f"{name}: {info[-300:]}")
+
+
+def rejects(name, change, message, social=None):
+    data = copy.deepcopy(NEW)
+    change(data)
+    code, log, _, _ = render(data, social)
+    check(name, code == 2 and message in log, f"Exit-Code {code}, {log}")
+
+
+# Darstellung
+code, log, page, meta = render(NEW)
+check("neues Beispiel besteht die QA", code == 0 and meta.get("qa_passed") and not meta.get("preview_only"), log)
+check("ohne Bildadressen keine Bilder", "<img" not in page)
+check("kein Flexbox/Grid", not re.search(r"display\s*:\s*(flex|grid)", page))
+names, targets = set(re.findall(r'name="(thema-\d+)"', page)), set(re.findall(r'href="#(thema-\d+)"', page))
+check("Sprungziele vollständig", len(names) == len(NEW["cards"]) and targets == names)
+check("Schrift mindestens 12 px", min(int(x) for x in re.findall(r"font-size:(\d+)px", page) if int(x) > 1) >= 12)
+check("alle Platzhalter ersetzt", not PH.search(page))
+code, log, page, meta = render(NEW, None, "--embed-images")
+check("Vorschau mit Bildern ist nicht versendbar", code == 0 and page.count("<img") == 8 and meta.get("preview_only") is True, log)
+code, log, page, _ = render(OLD)
+check("altes Beispiel ohne Layoutfelder", code == 0 and "Relevanz für P&amp;P-IT" in page, log)
+
+# QA-Regeln
+rejects("Zeitstempel zu alt", lambda d: d["cards"][0]["stamps"][0].update(utc="2026-12-20T10:00:00Z"), "vor Fensterbeginn")
+rejects("Zeitstempel nach Fensterende", lambda d: d["radar"][0]["stamps"][0].update(utc="2026-12-22T12:30:00Z"), "nach Fensterende")
+rejects("doppelte Firma", lambda d: d["cards"][1].update(company=d["cards"][0]["company"]), "Mehr als eine Hauptkarte")
+quote = "Max Mustermann sagte: „Das ist ein wörtliches Zitat hier“"
+rejects("Personenzitat im Text", lambda d: d["cards"][0]["body"].append(quote), "Personenzitat")
+rejects("Personenzitat in der Übersicht", lambda d: d["cards"][0].update(summary=quote), "Personenzitat")
+rejects("nur Aggregator", lambda d: [s.update(level="aggregator") for s in d["cards"][0]["stamps"]], "nur über Aggregator")
+rejects("dreimal Läuft noch", lambda d: d["running"].append(d["running"][0]), "mehr als 2 Einträge")
+rejects("veraltete Social-Zahlen", lambda d: None, "älter als 10 Minuten", fake_social(NEW, 11))
+rejects("falsche Relevanzstufe", lambda d: d["cards"][0].update(relevance_level="sehr hoch"), "relevance_level")
+rejects("fünf Kennzahlen", lambda d: d["cards"][0]["facts"].append({"value": "1", "label": "x"}), "höchstens 4")
+rejects("Diagramm ohne Quelle", lambda d: d["cards"][4]["chart"].pop("source"), "chart braucht")
+rejects("Diagramm mit Text statt Zahl", lambda d: d["cards"][4]["chart"]["bars"][0].update(value="65"), "Zahl ab 0")
+rejects("Diagramm-Maximum zu klein", lambda d: d["cards"][4]["chart"].update(max=60), "Maximum")
+rejects("unbekanntes Bildmotiv", lambda d: d["cards"][0].update(image="pressefoto"), "Bildmotiv")
+rejects("Aktion mit falscher Kartennummer", lambda d: d["actions"][0].update(card=9), "actions")
+rejects("Thread mit falscher Angabe", lambda d: d["cards"][0]["social"]["threads"][0].update(ref="hn:1"), "threads braucht")
+gap = fake_social(NEW)
+gap["reddit"].pop("1yqg1fr")
+rejects("Thread ohne Social-Daten", lambda d: None, "ohne Social-Daten", gap)
+
+print(f"{passed} bestanden, {len(failed)} fehlgeschlagen")
+for f in failed:
+    print("FEHLER", f)
+sys.exit(1 if failed else 0)

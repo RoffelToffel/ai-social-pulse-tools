@@ -53,9 +53,10 @@ python3 -I tools/bsky.py "<Begriff>" --since-unix <START>
 node tools/browser/browse.js heise <heise-artikel-url> 2500 8       # heise-Forum: Threads + erste Beiträge
 
 # Bauen, prüfen, senden
-#   -> out/briefing.json schreiben (Schema unten, Beispiel: examples/briefing_2026-11-01.json)
+#   -> out/briefing.json schreiben (Schema unten, Beispiel: examples/briefing_2026-12-22.json)
 python3 -I tools/refresh_social.py --from-briefing out/briefing.json --out out/social.json
 python3 -I tools/render_briefing.py out/briefing.json --social out/social.json --out out/
+python3 -I tools/render_briefing.py out/briefing.json --social out/social.json --out out/vorschau --embed-images   # Vorschau mit Bildern
 python3 -I tools/send_brevo.py --out out/        # sendet nur bei bestandenem QA, prüft bis zu 8 min
 python3 -I tools/send_brevo.py --check "<Message-Id>" --wait 25 --out out/   # bei Bedarf im Hintergrund
 ```
@@ -79,7 +80,9 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
 | `tools/render_briefing.py` | Briefing-JSON → Outlook-HTML + Plaintext + `meta.json`, inklusive QA-CHECK |
 | `tools/send_brevo.py` | Versand über die Brevo-HTTPS-API, Retries, Kontingent-Anzeige, Zustellprüfung (`--wait`, `--check`); `--dry-run` |
 | `tools/browser/*.js` | Playwright-Helfer (`browse.js` mit den Modi text, html, meta, reddit und heise; `batchmeta.js`; `gh_commits.js`; `links.js`), gemeinsamer Start in `common.js`; `meta` und `batchmeta` fallen bei Seiten ohne `<p>`-Absätze auf den Text des Artikel-Containers zurück (Feld `parasSource`) |
-| `config/*` | Feed-Listen (international, DACH, Logistik, Security), Google-News-Abfragen, Subreddits, Fallback-Adressen |
+| `tools/browser/motive.js` | Zeichnet die Bildmotive nach `assets/motive/` (SVG im Code, PNG in doppelter Auflösung) |
+| `tests/render_test.py` | Prüft Renderer und QA-Regeln: `python3 -I tests/render_test.py` (ohne Netz, wenige Sekunden) |
+| `config/*` | Feed-Listen (international, DACH, Logistik, Security), Google-News-Abfragen, Subreddits, Fallback-Adressen, Bildmotive (`images.json`) |
 
 ## Briefing-JSON
 
@@ -91,17 +94,30 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
   "window_extended": false,                   // optional: "extended" aus brevo_history.py window
   "subject_topics": ["DeepSeek-Agent", "KI-Infostealer"],   // Betreff ≤ ca. 110 Zeichen
   "preheader": "Vorschauzeile …",
-  "tldr": ["…"],
+  "notice": "…",                              // optional: Hinweis direkt unter dem Kopf
+  "tldr": ["📰 **Kurz:** …", "📦 **Radar:** …", "🗓️ **Läuft noch:** …"],   // Themen stehen in cards[].summary
+  "actions": [{"text": "**Entra ID:** …", "card": 1}],   // „Heute prüfen“, 3 bis 5 Punkte, card = Nummer der Karte
+  "radar_image": "logistik",                  // optional: Motiv aus config/images.json
   "cards": [{                                 // Hauptkarten, max. eine pro Unternehmen
     "status": "new",                          // oder "update" + "update_ref": "31.10."
     "emoji": "🐋", "title": "…", "company": "DeepSeek",
     "stamps": [{"utc": "…Z", "url": "…", "label": "GitHub-Commit",
                 "level": "primary", "paywall": false}],   // primary | secondary | aggregator
+    "short": "Ivanti schaltet seine ITSM-Cloud ab",   // Layout: Kurztitel für die Übersicht, max. 60 Zeichen
+    "summary": "…",                           // Layout: 1 bis 2 Sätze für die Übersicht
+    "category": "Sicherheit",                 // Layout: Rubrik über dem Titel
+    "relevance_level": "hoch",                // Layout: hoch | mittel | gering
+    "image": "zugang",                        // Layout: Motiv aus config/images.json
+    "facts": [{"value": "12.551", "label": "Hosts weltweit …"}],        // Layout: 2 bis 4 Kennzahlen, value max. 11 Zeichen
+    "timeline": [{"date": "17.12.", "event": "…"}],                     // optional: Ablauf in Stichpunkten
+    "chart": {"title": "…", "unit": " %", "max": 100, "source": "…",    // optional: Balkenvergleich, 2 bis 7 Werte
+              "bars": [{"label": "…", "value": 82.7, "highlight": true}]},
     "trigger_note": "…",                      // optional: älterer Auslöser mit Datum
-    "body": ["…"],
+    "body": ["**Zwischentitel.** Text …"],    // fetter Anfang wird zur Zwischenüberschrift
     "social": {"ampel": "red|yellow|green|null", "basis": "ca. 40 von 131 Kommentaren gelesen",
-               "items": ["…"]},
-    "relevance": "📦 Relevanz für P&P-IT (Einordnung)",
+               "threads": [{"ref": "{hn:ID}", "label": "Hacker News: …"}],   // Layout: Balken, nur {hn:ID} und {rd:ID}
+               "items": ["…"]},               // Stimmung in Worten; Zahlen aus threads nicht wiederholen
+    "relevance": "(1) … (2) …",               // Relevanz für P&P-IT, Text mit Nummern oder Liste
     "opinion": "🧭 Meine Meinung"
   }],
   "shorts": [{"emoji": "…", "company": "…", "text": "…", "stamps": [ … ], "social": "…" | null}],
@@ -113,6 +129,11 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
   "method": ["…"]                             // Fenster und Social-Stand ergänzt der Renderer
 }
 ```
+
+Die mit „Layout“ markierten Felder, `actions` und die Aufteilung von `tldr` sind technisch optional,
+im täglichen Lauf aber **immer zu füllen**: Ohne sie rendert das Briefing schlicht (wie das alte
+Beispiel `examples/briefing_2026-11-01.json`) und der Renderer warnt. Kennzahlen, Diagramme und
+Zeitleisten enthalten nur Werte, die auch in der Karte belegt sind; jedes Diagramm nennt seine Quelle.
 
 **Mini-Markup** in allen Texten: `[Text](https://url)`, `**fett**`, `_kursiv_`. Alles andere
 wird escaped, rohes HTML ist nicht vorgesehen.
@@ -127,6 +148,23 @@ aus Medienberichten) frischt niemand auf – dann den Stand im Methodik-Block ne
 
 Zeitstempel werden immer in UTC angegeben; der Renderer zeigt deutsche Ortszeit (MEZ/MESZ
 automatisch), das Alter zum Versandzeitpunkt, die Belegstufe (✅ 🟡 🔶) und 🔒 bei Paywall.
+
+## Layout und Bilder
+
+Farben haben eine feste Bedeutung: Orange = Social-Puls, Blau = Relevanz für P&P-IT, dunkle Tinte =
+Fakten. Balken, Pulsleiste und Kennzahlen bestehen aus Tabellenzellen und Text, damit sie auch im
+klassischen Outlook und bei blockierten Bildern erscheinen. Die Pulsleiste im Kopf zählt die geprüften
+Belege je Stunde, der Social-Balken in der Übersicht die Kommentare aller verlinkten HN- und
+Reddit-Threads einer Karte.
+
+Bildmotive sind eine Zugabe. Die Brevo-API kann keine Bilder in die Mail einbetten (kein CID,
+Stand 22.12.2026), deshalb brauchen sie eine öffentliche https-Adresse:
+1. PNGs aus `assets/motive/` in die Brevo-Inhaltsbibliothek laden (oder anders öffentlich ablegen).
+2. Die Adressen in `config/images.json` bei `url` eintragen. Leere Adresse = kein Bild.
+3. In Outlook den Absender einmal als sicher einstufen, sonst fragt es vor dem Laden nach.
+
+Neue Motive in `tools/browser/motive.js` ergänzen und mit Alternativtext in `config/images.json`
+eintragen. Keine Pressefotos oder Logos verwenden (Urheber- und Markenrecht).
 
 ## Zeitfenster
 
@@ -149,7 +187,10 @@ Exit-Code 2 und kein Versand, wenn:
 - ein Unternehmen mehr als eine Hauptkarte bekommt oder „Läuft noch“ mehr als 2 Einträge hat,
 - ein mögliches wörtliches Personenzitat auftaucht (Name + Verb des Sagens + Anführungszeichen),
 - `social.json` älter als 10 Minuten ist (mit `--preview` nur Warnung, dann ist der Versand gesperrt),
-- das HTML Flexbox/Grid oder Bilder enthält.
+- das HTML Flexbox/Grid enthält oder ein Bild, das nicht in `config/images.json` steht, keinen
+  Alternativtext oder keine festen Maße hat,
+- ein Layoutfeld unbrauchbar ist (falsche Relevanzstufe, mehr als 4 Kennzahlen, Diagramm ohne Quelle
+  oder mit Text statt Zahl, Thread ohne Social-Daten, Aktion mit falscher Kartennummer).
 
 Längere Zitate ohne erkannten Personenbezug werden zur manuellen Prüfung aufgelistet. Wörtliche
 Personenzitate sind nie erlaubt, auch nicht aus live geprüften Originalen; die Heuristik erkennt
@@ -163,6 +204,9 @@ Am 02.11.2026 zusätzlich getestet: Zeitstempel nach Fensterende (QA-Fehler), Er
 mit und ohne `window_extended`, Bluesky-/X-/HN-Platzhalter mit `refresh_social.py`,
 `send_brevo.py --check` und `--dry-run` mit Kontingent-Anzeige, `brevo_history.py recent`,
 `browse.js heise` und der Text-Rückfall von `batchmeta.js` (Phoronix, Security Affairs).
+Am 22.12.2026 neues Layout: `tests/render_test.py` (alle Regeln oben, altes und neues Beispiel),
+Darstellung in Chromium bei 740 und 390 px, mit und ohne Bilder. In einem echten Outlook noch nicht
+geprüft.
 
 ## Quellenstatus (Stand 02.11.2026)
 
@@ -215,6 +259,7 @@ funktionierender Feed bekannt.
 - **Brevo** schreibt den Gmail-Absender in der Historie auf `…@<id>.brevosend.com` um. Das ist erwartet.
 - **Manuelle Testläufe** am selben Tag ignoriert `brevo_history.py` für Fenster und Abgleich.
 - **Mailgröße:** Gmail kürzt HTML über ~102 KB (Outlook nicht); `send_brevo.py` weist darauf hin.
+  Das Layout vom 22.12.2026 braucht rund 210 KB.
 
 ## Sicherheit
 

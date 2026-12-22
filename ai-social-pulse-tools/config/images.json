@@ -1,0 +1,17 @@
+{
+  "_hinweis": "Ohne url bleibt ein Motiv weg und die Mail kommt ohne Bilder aus. PNGs aus assets/motive/ öffentlich ablegen (z.B. Brevo-Inhaltsbibliothek) und die https-Adresse eintragen.",
+  "width": 632,
+  "height": 168,
+  "motive": {
+    "zugang":      {"url": "", "alt": "Schlüsselbrett, ein Schlüssel ist abgefallen", "fuer": "Zugangsdaten, Identität, Datendiebstahl"},
+    "abschaltung": {"url": "", "alt": "Gezogener Stecker im Winter", "fuer": "Ausfall, Abschaltung, Notbetrieb"},
+    "lieferkette": {"url": "", "alt": "Pakete auf einem Band, eines ist präpariert", "fuer": "Lieferkettenangriffe, Pakete, Skills, Werkzeuge"},
+    "uebernahme":  {"url": "", "alt": "Ein Baustein rückt in eine Lücke", "fuer": "Übernahmen, Partnerschaften, Integration"},
+    "sperre":      {"url": "", "alt": "Ein Filter lässt nur wenige Anfragen durch", "fuer": "Sperren, Filter, Nutzungsregeln"},
+    "firmware":    {"url": "", "alt": "Eine Lupe zeigt eine Kette in einem Bitmuster", "fuer": "Schwachstellen, Analyse, Exploits"},
+    "chip":        {"url": "", "alt": "Leitungen eines Chips enden an einer Grenze", "fuer": "Hardware, Export, Rechenzentren"},
+    "logistik":    {"url": "", "alt": "Pakete mit Sortiercode auf einem Band", "fuer": "Logistik, Post, Radar"},
+    "regulierung": {"url": "", "alt": "Säulengebäude, eine Säule ist hervorgehoben", "fuer": "Gesetze, Behörden, Gerichte"},
+    "modell":      {"url": "", "alt": "Netz mit einem aktiven Pfad", "fuer": "Neue Modelle, Forschung, Benchmarks"}
+  }
+}
