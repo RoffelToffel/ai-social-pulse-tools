@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Versand über die Brevo-HTTPS-API (nie SMTP) inkl. Zustellprüfung (getestet 01.11. und 02.11.2026).
 
-  python3 -I tools/send_brevo.py --out out/ [--dry-run] [--wait 8]
+  python3 -I tools/send_brevo.py --out out/ [--dry-run] [--wait 8] [--allow-second]
   python3 -I tools/send_brevo.py --check "<Message-Id>" [--wait 25] [--out out/]
 
 Versand: liest out/briefing.html, out/briefing.txt und out/meta.json (von render_briefing.py)
 und sendet NUR, wenn meta.json "qa_passed": true enthält und kein "preview_only" gesetzt ist.
+Anhang: Nennt meta.json ein PDF, wird es mitgeschickt; fehlt es oder passt die Prüfsumme nicht,
+bricht der Versand ab, denn die Mail verweist darauf.
+Eine Mail pro Tag: Ging heute schon ein Briefing hinaus, wird ein zweites volles Briefing nicht
+gesendet, sondern nur ein Nachtrag (edition "nachtrag"). --allow-second hebt das auf und ist nur
+für einen ausdrücklichen Wunsch des Nutzers gedacht. Derselbe Betreff geht am selben Tag nie zweimal.
 Absender/Empfänger: BRIEFING_FROM, BRIEFING_FROM_NAME, BRIEFING_TO (Fallbacks in
 config/defaults.json; Fallback-Nutzung im Abschlussbericht melden).
 API-Key ausschließlich aus BREVO_API_KEY (muss mit "xkeysib-" beginnen; ein "xsmtpsib-"-Key
@@ -20,8 +25,11 @@ senden; bleibt das Event aus, später mit --check weiterprüfen (für lange Wart
 Hintergrund starten). Ergebnis in out/send_result.json bzw. out/check_result.json.
 """
 import argparse
+import base64
+import hashlib
 import json
 import os
+import re
 import ssl
 import sys
 import time
@@ -32,6 +40,7 @@ import urllib.request
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 CTX = ssl.create_default_context(cafile="/root/.ccr/ca-bundle.crt")
 API = "https://api.brevo.com/v3"
+MAX_ATTACHMENT = 5 * 1024 * 1024
 FINAL_BAD = ("hardBounces", "softBounces", "blocked", "invalid", "error")
 
 
@@ -59,6 +68,38 @@ def credits(call):
         return [{k: p.get(k) for k in ("type", "credits", "creditsType")} for p in json.loads(body).get("plan", [])]
     except json.JSONDecodeError:
         return None
+
+
+def mails_of(call, to, date):
+    """Betreffs der Briefings und Nachträge zu diesem Datum. None, wenn die Historie nicht abrufbar ist."""
+    st, body = call("GET", "/smtp/emails?" + urllib.parse.urlencode({"email": to, "limit": 50, "sort": "desc"}))
+    if st != 200:
+        return None
+    pattern = re.compile(r"^AI Social Pulse – (?:Dein KI-Briefing für den|Nachtrag zum KI-Briefing vom) " + re.escape(date))
+    return [(e.get("date", ""), e["subject"]) for e in json.loads(body).get("transactionalEmails", []) if pattern.match(e.get("subject") or "")]
+
+
+def second_mail_problem(sent, subject, edition, allow_second=False):
+    """Warum diese Mail heute nicht (noch einmal) hinausgehen darf – oder None."""
+    if any(s == subject for _, s in sent):
+        return "Eine Mail mit genau diesem Betreff ging heute schon hinaus. NICHT erneut senden."
+    if sent and edition != "nachtrag" and not allow_second:
+        return ("Heute ging schon ein Briefing hinaus. Diesen Lauf als Nachtrag bauen (brevo_history.py window liefert edition, "
+                "base_sent_utc und Fenster) oder keine Mail senden, wenn es nichts Neues gibt.")
+    return None
+
+
+def load_attachment(folder, info):
+    """Anhang für die Brevo-API aus meta.json; beendet das Programm, wenn Datei und Prüfsumme nicht passen."""
+    if not info:
+        return None
+    path = os.path.join(folder, os.path.basename(info["file"]))
+    blob = open(path, "rb").read() if os.path.exists(path) else b""
+    if hashlib.sha256(blob).hexdigest() != info["sha256"] or not blob.startswith(b"%PDF-"):
+        sys.exit(f"ABBRUCH: Anhang {info['file']} fehlt oder passt nicht zum gerenderten Briefing – render_briefing.py erneut ausführen.")
+    if len(blob) > MAX_ATTACHMENT:
+        sys.exit(f"ABBRUCH: Anhang {info['file']} ist größer als 5 MB.")
+    return {"name": info["file"], "content": base64.b64encode(blob).decode()}
 
 
 def wait_for_delivery(call, message_id, minutes, result_path, result):
@@ -97,6 +138,7 @@ def main():
     ap.add_argument("--out", help="Ausgabeordner von render_briefing.py (für den Versand Pflicht)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--wait", type=float, default=8.0, help="Minuten für die Zustellprüfung (Standard 8)")
+    ap.add_argument("--allow-second", action="store_true", help="zweites volles Briefing am selben Tag erlauben (nur auf ausdrücklichen Wunsch)")
     ap.add_argument("--check", metavar="MESSAGE_ID", help="nur Zustellung einer bereits gesendeten Mail prüfen")
     a = ap.parse_args()
 
@@ -124,6 +166,7 @@ def main():
         sys.exit("ABBRUCH: QA nicht bestanden oder Vorschau-Rendering – kein Versand. "
                  f"Fehler: {meta.get('errors')}")
 
+    attachment = load_attachment(a.out, meta.get("attachment"))
     cfg, used_fallback = {}, []
     for k, fb in defaults["fallback"].items():
         v = os.environ.get(k, "").strip()
@@ -144,6 +187,12 @@ def main():
     print(f"HTML {len(html_body)} Zeichen, Text {len(text_body)} Zeichen")
     if len(html_body.encode("utf-8")) > 102 * 1024:
         print("Hinweis: HTML über 102 KB – Gmail würde die Mail kürzen (Outlook nicht).")
+    print(f"Anhang    : {attachment['name'] + ' (' + str(meta['attachment']['bytes'] // 1024) + ' KB)' if attachment else 'keiner'}")
+    sent = mails_of(call, cfg["BRIEFING_TO"], meta["date"])
+    print(f"Heute schon versendet: {len(sent) if sent is not None else 'Historie nicht abrufbar'}")
+    problem = second_mail_problem(sent or [], subject, meta.get("edition", "briefing"), a.allow_second)
+    if problem:
+        sys.exit("ABBRUCH: " + problem)
     plans = credits(call)
     print(f"Kontingent: {plans if plans is not None else 'nicht abrufbar'}")
     if plans and any(p.get("creditsType") == "sendLimit" and p.get("credits") == 0 for p in plans):
@@ -152,11 +201,14 @@ def main():
         print("DRY-RUN: Key-Format ok, nichts gesendet.")
         return
 
-    payload = json.dumps({
+    message = {
         "sender": {"email": cfg["BRIEFING_FROM"], "name": cfg["BRIEFING_FROM_NAME"]},
         "to": [{"email": cfg["BRIEFING_TO"]}],
         "subject": subject, "htmlContent": html_body, "textContent": text_body,
-    }).encode("utf-8")
+    }
+    if attachment:
+        message["attachment"] = [attachment]
+    payload = json.dumps(message).encode("utf-8")
 
     status, body, message_id = None, "", None
     for attempt in range(1, 5):

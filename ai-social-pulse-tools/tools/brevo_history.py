@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
-"""Versand-Historie über die Brevo-API (getestet 01.11. und 02.11.2026).
+"""Versand-Historie über die Brevo-API (getestet 01.11., 02.11. und 22.12.2026).
 
-  python3 -I tools/brevo_history.py window [--now <unix>]
-      JSON mit dem letzten Briefing eines FRÜHEREN Tages, Fensterstart und -ende (UTC),
-      Fensterlänge und ob das Fenster erweitert wurde. Briefings vom selben Tag
-      (z.B. manuelle Testläufe) werden ignoriert, aber informativ aufgelistet.
-      now_utc, window_start_utc und extended direkt ins Briefing-JSON übernehmen
-      (now_utc, window_start_utc, window_extended).
+  python3 -I tools/brevo_history.py window [--now <unix>] [--full]
+      JSON mit Ausgabeart, Fensterstart und -ende (UTC), Fensterlänge und den Mails, auf die
+      sich das Fenster stützt. now_utc, window_start_utc, extended (als window_extended),
+      edition und base_sent_utc direkt ins Briefing-JSON übernehmen.
+      Ging heute schon eine Mail hinaus, ist edition "nachtrag": Das Fenster beginnt dann bei
+      ihrem Redaktionsschluss, und die neue Mail bringt nur, was seither dazukam. --full
+      erzwingt trotzdem ein volles Briefing (nur auf ausdrücklichen Wunsch).
   python3 -I tools/brevo_history.py content <uuid> --out out/prev_briefing.html
       Speichert den HTML-Body eines versendeten Briefings (für den Abgleich).
   python3 -I tools/brevo_history.py recent [--days 7] --out-dir out/hist
-      Lädt das jeweils letzte Briefing jedes früheren Tages der letzten N Tage und
-      speichert HTML und Text (<JJJJ-MM-TT>.html/.txt) für den Abgleich; gibt einen Index aus.
+      Lädt alle Ausgaben (Briefing und Nachträge) von heute und den letzten N Tagen. Je Tag
+      eine Textdatei <JJJJ-MM-TT>.txt mit allen Ausgaben, dazu das HTML je Ausgabe
+      (<JJJJ-MM-TT>.html, _2.html …); gibt einen Index aus.
 
-Regel: Fensterstart = früherer Zeitpunkt aus (JETZT − 24 h) und der Versandzeit des
-letzten Briefings eines früheren Tages, aber nie weiter zurück als JETZT − 72 h.
-Fensterende = JETZT (Redaktionsschluss). Erweitert ist das Fenster, wenn es mehr als
-24 h + 6 min umfasst (dieselbe Regel wie in render_briefing.py).
+Regel: Fensterstart = früherer Zeitpunkt aus (JETZT − 24 h) und dem Redaktionsschluss der
+letzten Mail eines früheren Tages, aber nie weiter zurück als JETZT − 72 h. Der
+Redaktionsschluss ist das Fensterende im Kopf jener Mail, nicht ihre Versandzeit: Was während
+der Recherche erschien, fiele sonst zwischen zwei Briefings durch. Ist er nicht lesbar, gilt
+die Versandzeit (cutoff_source "versandzeit"). Fensterende = JETZT. Erweitert ist das Fenster,
+wenn es mehr als 24 h + 6 min umfasst (dieselbe Regel wie in render_briefing.py).
 Env: BREVO_API_KEY (Pflicht), BRIEFING_TO (Fallback: config/defaults.json).
 Der API-Key wird nie ausgegeben oder gespeichert.
 """
@@ -39,7 +43,9 @@ UTC = dt.timezone.utc
 BERLIN = ZoneInfo("Europe/Berlin")
 CTX = ssl.create_default_context(cafile="/root/.ccr/ca-bundle.crt")
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-SUBJ = re.compile(r"^AI Social Pulse – Dein KI-Briefing für den (\d{2})\.(\d{2})\.(\d{4})")
+SUBJ = re.compile(r"^AI Social Pulse – (Dein KI-Briefing für den|Nachtrag zum KI-Briefing vom) (\d{2})\.(\d{2})\.(\d{4})")
+# Kopfzeile der Mail, geschrieben von render_briefing.py: „Fenster 21.12., 12:03 MEZ – 22.12., 12:03 MEZ“
+WINDOW_LINE = re.compile(r"Fenster \d{2}\.\d{2}\., \d{2}:\d{2} MES?Z – (\d{2})\.(\d{2})\., (\d{2}):(\d{2}) (MESZ|MEZ)")
 EXTENDED_AFTER = dt.timedelta(hours=24, minutes=6)
 BLOCK = {"p", "div", "tr", "li", "h1", "h2", "h3", "h4", "td", "br", "table"}
 
@@ -81,7 +87,8 @@ def list_briefings(key, to):
         for e in d.get("transactionalEmails", []):
             m = SUBJ.match(e.get("subject") or "")
             if m:
-                out.append({"subject_date": dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1))),
+                out.append({"subject_date": dt.date(int(m.group(4)), int(m.group(3)), int(m.group(2))),
+                            "edition": "nachtrag" if m.group(1).startswith("Nachtrag") else "briefing",
                             "sent_utc": dt.datetime.fromisoformat(e["date"]).astimezone(UTC),
                             "uuid": e.get("uuid"), "subject": e.get("subject")})
     return st, d, out
@@ -102,29 +109,66 @@ def api(path, key):
         return e.code, {"error": e.read().decode("utf-8", "replace")[:300]}
 
 
-def cmd_window(a, key, to):
-    now = dt.datetime.fromtimestamp(a.now or time.time(), UTC)
+def cutoff_from_body(body, sent):
+    """Redaktionsschluss (Fensterende) aus dem Kopf einer versendeten Mail, sonst None."""
+    m = WINDOW_LINE.search(html_to_text(body))
+    if not m:
+        return None
+    day, month, hour, minute = (int(x) for x in m.groups()[:4])
+    zone = dt.timezone(dt.timedelta(hours=2 if m.group(5) == "MESZ" else 1))
+    year = sent.year - 1 if month == 12 and sent.month == 1 else sent.year
+    try:
+        cut = dt.datetime(year, month, day, hour, minute, tzinfo=zone).astimezone(UTC)
+    except ValueError:
+        return None
+    # Plausibel ist nur ein Redaktionsschluss kurz vor dem Versand
+    return cut if dt.timedelta(minutes=-2) <= sent - cut <= dt.timedelta(hours=12) else None
+
+
+def plan_window(now, briefings, fetch_body, full=False):
+    """Ausgabeart und Zeitfenster bestimmen. fetch_body(uuid) liefert das HTML einer Mail oder None."""
     today = now.astimezone(BERLIN).date()
-    out = {"now_utc": now.isoformat(), "today_berlin": today.isoformat(), "source": "brevo"}
-    st, d, briefings = list_briefings(key, to)
-    if st != 200:
-        out.update(source="fallback-24h", error=f"HTTP {st}: {d.get('error', '')}")
-    prev = max((b for b in briefings if b["subject_date"] < today), key=lambda b: b["sent_utc"], default=None)
-    same_day = [b for b in briefings if b["subject_date"] == today]
-    start = now - dt.timedelta(hours=24)
-    if prev and prev["sent_utc"] < start:
-        start = max(prev["sent_utc"], now - dt.timedelta(hours=72))
-    ser = lambda b: {"sent_utc": b["sent_utc"].isoformat(), "subject": b["subject"], "uuid": b["uuid"]}
-    out.update({
-        "previous_briefing": ser(prev) if prev else None,
-        "same_day_briefings_ignored": [ser(b) for b in same_day],
+    last = lambda items: max(items, key=lambda b: b["sent_utc"], default=None)
+    same_day = sorted((b for b in briefings if b["subject_date"] == today and b["sent_utc"] <= now), key=lambda b: b["sent_utc"])
+    follow_up = bool(same_day) and not full
+    base = last(same_day) if follow_up else last(b for b in briefings if b["subject_date"] < today)
+    start, cut, source = now - dt.timedelta(hours=24), None, None
+    if base:
+        cut = cutoff_from_body(fetch_body(base["uuid"]) or "", base["sent_utc"])
+        cut, source = (cut, "mail") if cut else (base["sent_utc"], "versandzeit")
+        start = max(cut if follow_up else min(start, cut), now - dt.timedelta(hours=72))
+    ser = lambda b: {"edition": b.get("edition", "briefing"), "sent_utc": b["sent_utc"].isoformat(), "subject": b["subject"], "uuid": b["uuid"]}
+    out = {
+        "edition": "nachtrag" if follow_up else "briefing",
+        "base_briefing": {**ser(base), "cutoff_utc": cut.isoformat(), "cutoff_source": source} if base else None,
+        "same_day_briefings": [ser(b) for b in same_day],
         "window_start_utc": start.isoformat(),
         "window_start_unix": int(start.timestamp()),
         "window_end_utc": now.isoformat(),  # Fensterende = JETZT (Redaktionsschluss)
         "window_hours": round((now - start).total_seconds() / 3600, 2),
-        "extended": (now - start) > EXTENDED_AFTER,  # -> window_extended im Briefing-JSON
-    })
+        "extended": not follow_up and (now - start) > EXTENDED_AFTER,  # -> window_extended im Briefing-JSON
+    }
+    if follow_up:
+        out["base_sent_utc"] = base["sent_utc"].isoformat()
+        out["hinweis"] = (f"Heute ging um {base['sent_utc'].astimezone(BERLIN):%H:%M} Uhr schon eine Mail hinaus. Diesen Lauf als Nachtrag bauen "
+                          "(edition und base_sent_utc übernehmen): nur Meldungen aus diesem Fenster, die dort noch nicht standen. Passiert nichts "
+                          "das Frische-Gate, keine Mail senden und das im Abschlussbericht sagen.")
+    return out
+
+
+def cmd_window(a, key, to):
+    now = dt.datetime.fromtimestamp(a.now or time.time(), UTC)
+    out = {"now_utc": now.isoformat(), "today_berlin": now.astimezone(BERLIN).date().isoformat(), "source": "brevo"}
+    st, d, briefings = list_briefings(key, to)
+    if st != 200:
+        out.update(source="fallback-24h", error=f"HTTP {st}: {d.get('error', '')}")
+    out.update(plan_window(now, briefings, lambda uuid: mail_body(uuid, key), a.full))
     print(json.dumps(out, ensure_ascii=False, indent=1))
+
+
+def mail_body(uuid, key):
+    st, d = api("/smtp/emails/" + urllib.parse.quote(uuid, safe=""), key)
+    return d.get("body") or "" if st == 200 else None
 
 
 def cmd_content(a, key):
@@ -139,31 +183,30 @@ def cmd_content(a, key):
 
 
 def cmd_recent(a, key, to):
-    now = dt.datetime.now(UTC)
-    today = now.astimezone(BERLIN).date()
+    today = dt.datetime.now(UTC).astimezone(BERLIN).date()
     st, d, briefings = list_briefings(key, to)
     if st != 200:
         sys.exit(f"HTTP {st}: {d.get('error', '')}")
-    latest = {}
-    for b in briefings:  # pro Tag das zuletzt versendete Briefing; heute (Testläufe) ignorieren
-        if today - dt.timedelta(days=a.days) <= b["subject_date"] < today:
-            if b["subject_date"] not in latest or b["sent_utc"] > latest[b["subject_date"]]["sent_utc"]:
-                latest[b["subject_date"]] = b
+    days = {}
+    for b in sorted(briefings, key=lambda b: b["sent_utc"]):   # alle Ausgaben, damit ein Nachtrag das Briefing nicht verdeckt
+        if today - dt.timedelta(days=a.days) <= b["subject_date"] <= today:
+            days.setdefault(b["subject_date"], []).append(b)
     os.makedirs(a.out_dir, exist_ok=True)
     index = []
-    for day in sorted(latest, reverse=True):
-        b = latest[day]
-        st2, d2 = api("/smtp/emails/" + urllib.parse.quote(b["uuid"], safe=""), key)
-        if st2 != 200:
-            index.append({"date": day.isoformat(), "uuid": b["uuid"], "error": f"HTTP {st2}"})
-            continue
-        body = d2.get("body") or ""
-        base = os.path.join(a.out_dir, day.isoformat())
-        open(base + ".html", "w", encoding="utf-8").write(body)
-        text = html_to_text(body)
-        open(base + ".txt", "w", encoding="utf-8").write(text)
-        index.append({"date": day.isoformat(), "sent_utc": b["sent_utc"].isoformat(), "subject": b["subject"],
-                      "uuid": b["uuid"], "text": base + ".txt", "chars": len(text)})
+    for day in sorted(days, reverse=True):
+        base, texts = os.path.join(a.out_dir, day.isoformat()), []
+        for n, b in enumerate(days[day], 1):
+            entry = {"date": day.isoformat(), "edition": b["edition"], "sent_utc": b["sent_utc"].isoformat(), "subject": b["subject"], "uuid": b["uuid"]}
+            body = mail_body(b["uuid"], key)
+            if body is None:
+                index.append({**entry, "error": "Inhalt nicht abrufbar"})
+                continue
+            open(f"{base}{'' if n == 1 else f'_{n}'}.html", "w", encoding="utf-8").write(body)
+            text = html_to_text(body)
+            texts.append(f"##### {b['sent_utc'].astimezone(BERLIN):%d.%m.%Y, %H:%M} Uhr: {b['subject']}\n{text}")
+            index.append({**entry, "same_day": day == today, "text": base + ".txt", "chars": len(text)})
+        if texts:
+            open(base + ".txt", "w", encoding="utf-8").write("\n\n".join(texts))
     print(json.dumps(index, ensure_ascii=False, indent=1))
 
 
@@ -172,6 +215,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     w = sub.add_parser("window")
     w.add_argument("--now", type=int)
+    w.add_argument("--full", action="store_true", help="volles Briefing, auch wenn heute schon eine Mail ging")
     c = sub.add_parser("content")
     c.add_argument("uuid")
     c.add_argument("--out", required=True)

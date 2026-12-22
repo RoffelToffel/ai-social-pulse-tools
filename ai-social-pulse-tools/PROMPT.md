@@ -11,8 +11,8 @@ ABLAUF (in dieser Reihenfolge)
    Heutiges und gestriges Datum notieren. JETZT ist zugleich das Fensterende
    (Redaktionsschluss).
 2. Quellen-Setup ausführen (siehe QUELLEN-SETUP; mit Werkzeug-Repo: `bash setup.sh`).
-3. Versand-Historie prüfen (siehe VERSAND-HISTORIE): Zeitfenster festlegen, die Briefings
-   der letzten 7 Tage für den Abgleich laden.
+3. Versand-Historie prüfen (siehe VERSAND-HISTORIE): Ausgabeart (Briefing oder Nachtrag) und
+   Zeitfenster festlegen, die Mails der letzten 7 Tage und von heute für den Abgleich laden.
 4. Allgemeine KI-Nachrichten im Fenster sichten -> Themen ableiten.
 5. Logistik- & DHL-Radar erstellen (siehe DHL/P&P-RELEVANZ).
 6. Pro Thema die Social-Stimmung suchen (siehe SOCIAL-QUELLEN).
@@ -31,18 +31,25 @@ VERSAND-HISTORIE (Brevo-API, getestet am 01.11. und 02.11.2026)
           -> "body" (HTML des versendeten Briefings) und "events".
   (Mit Werkzeug-Repo: `python3 -I tools/brevo_history.py window`, `content <uuid>` und
   `recent --days 7 --out-dir out/hist` für die Texte der letzten 7 Briefings.)
-- MASSGEBLICH für das Zeitfenster ist das letzte Briefing eines FRÜHEREN Tages (Datum im
-  Betreff vor dem heutigen). Briefings vom selben Tag, z.B. manuelle Testläufe, werden für
-  Zeitfenster und Abgleich ignoriert.
-- ZEITFENSTER: Fensterstart = der frühere Zeitpunkt aus (JETZT − 24 h) und der Versandzeit
-  dieses Briefings, aber nie weiter zurück als JETZT − 72 h. Fensterende = JETZT aus
-  Schritt 1. Meldungen, die während der Recherche nach JETZT erscheinen, gehören ins nächste
-  Briefing und werden im Methodik-Block genannt. Normalfall also genau 24 h; nach
+- MASSGEBLICH für das Zeitfenster ist die letzte Mail eines FRÜHEREN Tages (Datum im
+  Betreff vor dem heutigen), egal ob Briefing oder Nachtrag.
+- ZEITFENSTER: Fensterstart = der frühere Zeitpunkt aus (JETZT − 24 h) und dem
+  Redaktionsschluss dieser Mail (Fensterende in ihrem Kopf, nicht die Versandzeit), aber nie
+  weiter zurück als JETZT − 72 h. Fensterende = JETZT aus Schritt 1. Meldungen, die während
+  der Recherche nach JETZT erscheinen, gehören ins nächste Briefing und werden im
+  Methodik-Block als vorgemerkt genannt. Normalfall also genau 24 h; nach
   ausgefallenen oder früheren Läufen wird die Lücke geschlossen. Das Fenster steht im Kopf
   der Mail. "Erweitert" ist es nur, wenn es mehr als 24 h + 6 min umfasst; dann heißt die
   Sektion "🟢 Frisch (seit <TT.MM., HH:MM>)". (Mit Werkzeug-Repo: now_utc,
   window_start_utc und extended aus `brevo_history.py window` ins Briefing-JSON übernehmen,
   extended als window_extended.)
+- NACHTRAG STATT ZWEITMAIL: Ging heute schon eine Mail hinaus, ist dieser Lauf ein Nachtrag.
+  Das Fenster beginnt dann beim Redaktionsschluss der letzten Mail von heute. Nur aufnehmen,
+  was dort noch nicht stand oder sich seither geändert hat; leere Abschnitte weglassen.
+  Passiert nichts das Frische-Gate: KEINE Mail senden, das im Abschlussbericht sagen. Ein
+  zweites volles Briefing am selben Tag nur, wenn der Nutzer es in diesem Lauf ausdrücklich
+  verlangt. (Mit Werkzeug-Repo: `window` liefert edition und base_sent_utc, beides ins JSON
+  übernehmen; Details in README.md, Abschnitt "Nachtrag statt Zweitmail".)
 - ABGLEICH: Themen der Briefings der letzten 7 Tage aus deren body ermitteln, mindestens die
   des letzten Briefings. Bereits behandelte Themen nur mit echter neuer Entwicklung im
   Fenster erneut aufnehmen, dann als "🔄 Update (zuerst im Briefing vom TT.MM.)" mit dem
@@ -335,7 +342,7 @@ INTEGRITÄT (verpflichtend)
   (Google News, Techmeme). Inhalte in "Frisch" und im Radar brauchen ✅ oder 🟡;
   🔶 nur für Zeitangaben und nur gekennzeichnet.
 - 🔒 an Links mit Paywall oder Zugriffssperre.
-- Im Methodik-Block offenlegen: Zeitfenster (inkl. Erweiterung und Fensterende), Stand der
+- Im Methodik-Block bzw. im PDF-Anhang offenlegen: Zeitfenster (inkl. Erweiterung und Fensterende), Stand der
   Social-Zahlen, Ergebnis des Abgleichs mit den Briefings der letzten 7 Tage, Meldungen
   nach Fensterende (fürs nächste Briefing), in diesem Lauf nicht erreichbare Quellen, nur
   über Aggregatoren datierte Einträge.
@@ -352,8 +359,10 @@ Reihenfolge:
   5. 📰 Kurz notiert — Einträge ohne Social-Resonanz mit "📰 ohne Social-Echo" markieren
   6. 📦 Logistik- & DHL-Radar
   7. 🗓️ Läuft noch (max. 2, je mit Mini-Zeitleiste "TT.MM. → Ereignis")
-  8. 🚫 Vom Gate aussortiert (vollständig)
-  9. 🔬 Methodik (vollständig)
+  8. 🚫 Vom Gate aussortiert: die 5 wichtigsten mit Grund, die übrigen als Titelliste
+  9. 🔬 Methodik: Fenster, Social-Stand und Vorgemerktes fürs nächste Briefing
+  Anhang (PDF): alle aussortierten Themen mit Grund und die vollständige Methodik. Ohne PDF
+  steht beides vollständig in der Mail. (Mit Werkzeug-Repo automatisch.)
 Themen-Karte: Titel mit 🆕 oder 🔄 · Datumszeile(n) · Fakten · 💬 Social-Puls (Zahlen,
 Ampel, Basis, Punkte/h) · 📦 Relevanz für P&P-IT · 🧭 Meine Meinung.
 Länge: ausführlich. NICHT kürzen.
@@ -398,6 +407,7 @@ E-MAIL-VERSAND (Brevo API — NICHT SendGrid)
 - Vor dem Versand Absender, Empfänger und Betreff in die Ausgabe schreiben.
 - Betreff: "AI Social Pulse – Dein KI-Briefing für den <TT.MM.JJJJ>: <Top-Thema 1>,
   <Top-Thema 2>" — Top-Themen in Stichworten, insgesamt höchstens ca. 110 Zeichen.
+  Nachtrag: "AI Social Pulse – Nachtrag zum KI-Briefing vom <TT.MM.JJJJ>: <Top-Thema>".
   Absendername und Betreff tragen dieselbe Marke.
 - WICHTIG — Umgebung: SMTP-Ports (25/465/587/2525) sind blockiert. Ausschließlich die
   HTTPS-API verwenden, niemals SMTP.
@@ -406,7 +416,8 @@ E-MAIL-VERSAND (Brevo API — NICHT SendGrid)
            Content-Type: application/json
   Body:    {"sender": {"email": $BRIEFING_FROM, "name": $BRIEFING_FROM_NAME},
             "to": [{"email": $BRIEFING_TO}],
-            "subject": "...", "htmlContent": "...", "textContent": "..."}
+            "subject": "...", "htmlContent": "...", "textContent": "...",
+            "attachment": [{"name": "....pdf", "content": "<Base64>"}]}   (nur mit Anhang)
 - HTTP 201 = akzeptiert.
 - Der Key muss mit "xkeysib-" beginnen. Ein "xsmtpsib-"-Key ist ein SMTP-Key und liefert
   an dieser API 401 "Key not found".
@@ -446,6 +457,7 @@ ERFOLGSKRITERIUM
 - Keine erfundenen und keine wörtlichen Personenzitate.
 
 ABSCHLUSSBERICHT an den Nutzer:
+- Ausgabe (Briefing oder Nachtrag) bzw. warum keine Mail hinausging
 - Versandparameter, HTTP-Status, Message-Id, Zustellstatus (bei ausbleibendem Event:
   "angenommen, Zustellung unbestätigt" und wie lange geprüft wurde)
 - Zeitfenster (und ob es erweitert wurde), Ergebnis des Abgleichs mit den Briefings der

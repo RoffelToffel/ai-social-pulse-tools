@@ -22,8 +22,8 @@ Skripte, statt sie in jedem Lauf neu zu bauen. Der Routine-Prompt liegt in `PROM
 ```bash
 cd <repo>
 bash setup.sh                                    # Playwright, Chromium, SPKI-Pin, JETZT
-python3 -I tools/brevo_history.py window         # JETZT, Fensterstart/-ende, extended (früherer Tag maßgeblich)
-python3 -I tools/brevo_history.py recent --days 7 --out-dir out/hist   # Abgleich: Texte der letzten 7 Briefings
+python3 -I tools/brevo_history.py window         # JETZT, Fenster und Ausgabeart: briefing oder nachtrag
+python3 -I tools/brevo_history.py recent --days 7 --out-dir out/hist   # Abgleich: alle Mails der letzten 7 Tage und von heute
 
 # Entdecken
 python3 -I tools/feeds.py --now <JETZT> --since <START> --out out/news.json \
@@ -57,7 +57,7 @@ node tools/browser/browse.js heise <heise-artikel-url> 2500 8       # heise-Foru
 python3 -I tools/refresh_social.py --from-briefing out/briefing.json --out out/social.json
 python3 -I tools/render_briefing.py out/briefing.json --social out/social.json --out out/
 python3 -I tools/render_briefing.py out/briefing.json --social out/social.json --out out/vorschau --embed-images   # Vorschau mit Bildern
-python3 -I tools/send_brevo.py --out out/        # sendet nur bei bestandenem QA, prüft bis zu 8 min
+python3 -I tools/send_brevo.py --out out/        # sendet nur bei bestandenem QA, mit PDF-Anhang, prüft bis zu 8 min
 python3 -I tools/send_brevo.py --check "<Message-Id>" --wait 25 --out out/   # bei Bedarf im Hintergrund
 ```
 
@@ -75,13 +75,14 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
 | `tools/reddit_links.py` | Externe Links aus Reddit-RSS-Einträgen |
 | `tools/x_post.py` | X-Post live über den fxtwitter-Spiegel prüfen (Zeitstempel, Text, Likes) |
 | `tools/bsky.py` | Bluesky-Suche ohne Login (`api.bsky.app`) |
-| `tools/brevo_history.py` | Versand-Historie: `window` (Fenster aus dem letzten Briefing eines früheren Tages), `content` (Inhalt eines Briefings), `recent` (Texte der letzten N Tage für den Abgleich) |
+| `tools/brevo_history.py` | Versand-Historie: `window` (Fenster ab dem letzten Redaktionsschluss, erkennt Nachträge), `content` (Inhalt eines Briefings), `recent` (alle Mails der letzten N Tage und von heute für den Abgleich) |
 | `tools/refresh_social.py` | Holt alle Social-Zahlen zu den Platzhaltern im Briefing-JSON (HN, Reddit, GitHub, Bluesky, X) |
-| `tools/render_briefing.py` | Briefing-JSON → Outlook-HTML + Plaintext + `meta.json`, inklusive QA-CHECK |
-| `tools/send_brevo.py` | Versand über die Brevo-HTTPS-API, Retries, Kontingent-Anzeige, Zustellprüfung (`--wait`, `--check`); `--dry-run` |
+| `tools/render_briefing.py` | Briefing-JSON → Outlook-HTML + Plaintext + PDF-Anhang + `meta.json`, inklusive QA-CHECK |
+| `tools/send_brevo.py` | Versand über die Brevo-HTTPS-API mit Anhang, Sperre gegen Zweitmails, Retries, Kontingent-Anzeige, Zustellprüfung (`--wait`, `--check`); `--dry-run` |
+| `tools/browser/pdf.js` | Druckt den Anhang als A4-PDF; `render_briefing.py` ruft es selbst auf |
 | `tools/browser/*.js` | Playwright-Helfer (`browse.js` mit den Modi text, html, meta, reddit und heise; `batchmeta.js`; `gh_commits.js`; `links.js`), gemeinsamer Start in `common.js`; `meta` und `batchmeta` fallen bei Seiten ohne `<p>`-Absätze auf den Text des Artikel-Containers zurück (Feld `parasSource`) |
 | `tools/browser/motive.js` | Zeichnet die Bildmotive nach `assets/motive/` (SVG im Code, PNG in doppelter Auflösung) |
-| `tests/render_test.py` | Prüft Renderer und QA-Regeln: `python3 -I tests/render_test.py` (ohne Netz, wenige Sekunden) |
+| `tests/*.py` | `render_test.py` prüft Renderer, Nachtrag, Anhang und QA-Regeln, `history_test.py` Fensterregel und Versandsperren: `python3 -I tests/render_test.py` (ohne Netz, wenige Sekunden) |
 | `config/*` | Feed-Listen (international, DACH, Logistik, Security), Google-News-Abfragen, Subreddits, Fallback-Adressen, Bildmotive (`images.json`) |
 
 ## Briefing-JSON
@@ -92,6 +93,8 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
   "now_utc": "2026-11-01T10:32:14Z",          // JETZT aus Schritt 1 = Fensterende (Redaktionsschluss)
   "window_start_utc": "2026-10-31T10:32:14Z", // aus brevo_history.py window
   "window_extended": false,                   // optional: "extended" aus brevo_history.py window
+  "edition": "briefing",                      // aus brevo_history.py window: briefing | nachtrag
+  "base_sent_utc": "…Z",                      // nur im Nachtrag, ebenfalls aus window
   "subject_topics": ["DeepSeek-Agent", "KI-Infostealer"],   // Betreff ≤ ca. 110 Zeichen
   "preheader": "Vorschauzeile …",
   "notice": "…",                              // optional: Hinweis direkt unter dem Kopf
@@ -125,8 +128,9 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
   "radar_note": "…",                          // Pflicht, wenn radar leer ist
   "running": [{"title": "…", "trigger": "…", "timeline": [{"date": "26.10.", "event": "…"}],
                "text": "…", "social": "…"}],  // max. 2
-  "dropped": [{"title": "…", "reason": "…"}], // vollständig
-  "method": ["…"]                             // Fenster und Social-Stand ergänzt der Renderer
+  "dropped": [{"title": "…", "reason": "…"}], // vollständig, die 5 wichtigsten zuerst (nur sie stehen mit Grund in der Mail)
+  "next": ["BSI-Bewertung zur Wallet d-you"], // Vorgemerktes: nach Redaktionsschluss erschienen oder erwartet; bleibt immer in der Mail
+  "method": ["**Abgleich:** …"]               // Fenster und Social-Stand ergänzt der Renderer
 }
 ```
 
@@ -166,12 +170,35 @@ Stand 22.12.2026), deshalb brauchen sie eine öffentliche https-Adresse:
 Neue Motive in `tools/browser/motive.js` ergänzen und mit Alternativtext in `config/images.json`
 eintragen. Keine Pressefotos oder Logos verwenden (Urheber- und Markenrecht).
 
+## Anhang
+
+Hat ein Briefing mehr als 5 aussortierte Themen oder eine lange Methodik, erzeugt
+`render_briefing.py` daraus `AI-Social-Pulse_Anhang_<Datum>.pdf`, und `send_brevo.py` hängt es an.
+Der Anhang ist vollständig. In der Mail bleiben: die 5 wichtigsten aussortierten Themen mit Grund,
+die Titel aller übrigen, Fenster, Social-Stand und das Vorgemerkte (`next`). Titel und Vorgemerktes
+müssen dort bleiben, weil der nächste Lauf nur den Mailtext nachlesen kann, nicht den Anhang.
+Lässt sich das PDF nicht erzeugen, steht alles in der Mail und der Renderer warnt. Fehlt das PDF
+beim Versand oder passt seine Prüfsumme nicht, bricht `send_brevo.py` ab.
+
+## Nachtrag statt Zweitmail
+
+Ging heute schon eine Mail hinaus, meldet `brevo_history.py window` die Ausgabe `nachtrag`:
+- Das Fenster beginnt beim Redaktionsschluss der letzten Mail von heute.
+- Aufgenommen wird nur, was dort noch nicht stand oder sich seither geändert hat. Karten, Kurzes und
+  Radar folgen denselben Regeln, leere Abschnitte entfallen. Muster: `examples/nachtrag_2026-12-22.json`
+  (aus geprüften Meldungen zusammengestellt, so nicht verschickt).
+- Passiert nichts das Frische-Gate, geht **keine** Mail hinaus; das steht dann im Abschlussbericht.
+- Ein zweites volles Briefing sperrt `send_brevo.py`. Nur wenn es ausdrücklich gewünscht ist:
+  `brevo_history.py window --full` und `send_brevo.py --allow-second`.
+
 ## Zeitfenster
 
-Fensterstart = früherer Zeitpunkt aus (JETZT − 24 h) und der Versandzeit des letzten
-Briefings eines früheren Tages, nie weiter zurück als JETZT − 72 h. Fensterende = JETZT aus
-Schritt 1 (Redaktionsschluss); was während der Recherche erscheint, kommt ins nächste
-Briefing. „Erweitert“ heißt das Fenster nur, wenn es mehr als 24 h + 6 min umfasst – diese
+Fensterstart = früherer Zeitpunkt aus (JETZT − 24 h) und dem Redaktionsschluss der letzten Mail
+eines früheren Tages, nie weiter zurück als JETZT − 72 h. Den Redaktionsschluss liest
+`brevo_history.py` aus dem Kopf jener Mail („Fenster … – …“); ist er nicht lesbar, gilt die
+Versandzeit (`cutoff_source: versandzeit`, dann im Methodik-Block nennen). So fällt nichts durch, was
+zwischen Redaktionsschluss und Versand erschien. Fensterende = JETZT aus Schritt 1
+(Redaktionsschluss); was während der Recherche erscheint, kommt ins nächste Briefing. „Erweitert“ heißt das Fenster nur, wenn es mehr als 24 h + 6 min umfasst – diese
 Regel nutzen `brevo_history.py` (`extended`) und `render_briefing.py` (`window_extended`
 bzw. dieselbe Schwelle) gemeinsam. Dann heißt die Sektion „🟢 Frisch (seit …)“ und der Kopf
 nennt die Länge („erweitert auf 26,5 h“).
@@ -186,6 +213,7 @@ Exit-Code 2 und kein Versand, wenn:
 - eine Karte keine P&P-Relevanz, Meinung oder Social-Puls hat oder eine Ampel ohne Basis,
 - ein Unternehmen mehr als eine Hauptkarte bekommt oder „Läuft noch“ mehr als 2 Einträge hat,
 - ein mögliches wörtliches Personenzitat auftaucht (Name + Verb des Sagens + Anführungszeichen),
+- ein Nachtrag keine neue Meldung oder kein `base_sent_utc` hat,
 - `social.json` älter als 10 Minuten ist (mit `--preview` nur Warnung, dann ist der Versand gesperrt),
 - das HTML Flexbox/Grid enthält oder ein Bild, das nicht in `config/images.json` steht, keinen
   Alternativtext oder keine festen Maße hat,
@@ -205,8 +233,10 @@ mit und ohne `window_extended`, Bluesky-/X-/HN-Platzhalter mit `refresh_social.p
 `send_brevo.py --check` und `--dry-run` mit Kontingent-Anzeige, `brevo_history.py recent`,
 `browse.js heise` und der Text-Rückfall von `batchmeta.js` (Phoronix, Security Affairs).
 Am 22.12.2026 neues Layout: `tests/render_test.py` (alle Regeln oben, altes und neues Beispiel),
-Darstellung in Chromium bei 740 und 390 px, mit und ohne Bilder. In einem echten Outlook noch nicht
-geprüft.
+Darstellung in Chromium bei 740 und 390 px, mit und ohne Bilder. Am selben Tag Fensterregel,
+Nachtrag und Anhang: `tests/history_test.py`, `window` und `recent` gegen die echte Historie,
+`send_brevo.py --dry-run` mit PDF und Zweitmail-Sperre. Noch nicht geprüft: Darstellung in einem
+echten Outlook und Zustellung mit PDF-Anhang.
 
 ## Quellenstatus (Stand 02.11.2026)
 
@@ -257,9 +287,10 @@ funktionierender Feed bekannt.
 - **Proxy-Status:** `recentRelayFailures` kann harmlose Einträge von eingebetteten
   Seitenressourcen enthalten (Plain-HTTP-Requests, Werbe-Hosts).
 - **Brevo** schreibt den Gmail-Absender in der Historie auf `…@<id>.brevosend.com` um. Das ist erwartet.
-- **Manuelle Testläufe** am selben Tag ignoriert `brevo_history.py` für Fenster und Abgleich.
+- **Zweiter Lauf am selben Tag** wird ein Nachtrag (siehe oben). Die Historie von Brevo kann einige
+  Minuten hinterherhängen: Kurz nach einem Versand sieht `window` die Mail unter Umständen noch nicht.
 - **Mailgröße:** Gmail kürzt HTML über ~102 KB (Outlook nicht); `send_brevo.py` weist darauf hin.
-  Das Layout vom 22.12.2026 braucht rund 210 KB.
+  Das Layout vom 22.12.2026 braucht rund 200 KB, dazu kommen etwa 180 KB PDF.
 
 ## Sicherheit
 
