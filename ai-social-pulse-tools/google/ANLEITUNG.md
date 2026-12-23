@@ -43,7 +43,9 @@ Zum Prüfen reicht dort der Satz: „Prüfe den Google-Versand und schick mir ei
 ## Später
 - **Neuer Schlüssel:** Funktion `neuerSchluessel` ausführen und den Wert in der Umgebung ersetzen.
 - **Neue Fassung des Skripts:** Code ersetzen, Adresse wieder eintragen, dann **Bereitstellen →
-  Bereitstellungen verwalten → Bearbeiten → Version: Neue Version**. Die Adresse bleibt gleich.
+  Bereitstellungen verwalten → Bearbeiten → Version: Neue Version**. Adresse und Schlüssel bleiben gleich.
+  - Fassung 2 (23.12.2026) nimmt Fotos als JPEG an. Mit Fassung 1 klappt der Versand auch, die Mail ist dann nur rund
+    ein halbes Megabyte größer.
 - **Abschalten:** Die beiden Variablen löschen. Dann läuft alles wieder über Brevo.
 
 ## Was das Skript kann und was nicht

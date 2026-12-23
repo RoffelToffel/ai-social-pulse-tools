@@ -69,7 +69,10 @@ let r = w.post(mail(w));
 check('Versand angenommen', [r.ok, r.rest_heute, w.mails.length], [true, 99, 1]);
 const m = w.mails[0];
 check('Mail vollständig', [m.to, m.name, Object.keys(m.inlineImages), m.attachments[0].name, m.attachments[0].type], [TO, 'AI Social Pulse', ['motiv-chip'], 'Anhang.pdf', 'application/pdf']);
+const kinds = types => { const v = world(); v.run('einrichten'); v.post(mail(v, { bilder: types.map((typ, i) => ({ cid: `foto-${i}`, name: `${i}.jpg`, typ, daten: PNG })) })); return Object.values(v.mails[0].inlineImages).map(b => b.type); };
+check('Foto als JPEG, unbekannte Typen nie übernommen', kinds(['image/jpeg', 'image/png', undefined, 'text/html', 'image/svg+xml']), ['image/jpeg', 'image/png', 'image/png', 'image/png', 'image/png']);
 r = w.post(mail(w)); check('dieselbe Mail nie doppelt', [r.ok, r.doppelt, w.mails.length], [true, true, 1]);
+check('Status nennt die Fassung des Skripts', w.post({ schluessel: w.props.SCHLUESSEL, aktion: 'status' }).version, 2);
 check('Status', (({ gefunden, status }) => [gefunden, status])(w.post({ schluessel: first && w.props.SCHLUESSEL, aktion: 'status', kennung: id('a') })), [true, 'gesendet']);
 
 // Fehler beim Senden

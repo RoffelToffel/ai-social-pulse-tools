@@ -30,6 +30,7 @@ Ergebnis in out/send_result.json bzw. out/check_result.json.
 import argparse
 import base64
 import hashlib
+import io
 import json
 import os
 import re
@@ -134,11 +135,26 @@ def send_google(message, call, sleep=None):
     return {"state": "unclear", "reason": reason}
 
 
-def google_message(meta, folder, to, subject, attachment, test=False):
+def picture(entry, jpeg):
+    """Ein Bild für das Apps Script. Fassung 1 des Skripts kennzeichnet alles als PNG; Fotos (JPEG) werden dafür
+    in ein echtes PNG mit begrenzter Farbpalette umgewandelt, denn ein falscher Typ könnte in Mailfiltern hängen bleiben."""
+    blob = open(entry["path"], "rb").read()
+    if blob.startswith(b"\xff\xd8") and not jpeg:
+        try:
+            from PIL import Image   # nur für diese Ausweichlösung nötig
+            out = io.BytesIO()
+            Image.open(io.BytesIO(blob)).convert("RGB").resize((632, 300), Image.Resampling.LANCZOS).quantize(160, kmeans=1).save(out, "PNG", optimize=True)
+            blob = out.getvalue()
+        except ImportError:   # lieber ein falsch gekennzeichnetes Foto als gar keine Mail
+            print("Hinweis: Pillow fehlt, Fotos gehen als JPEG an das alte Google-Skript")
+    kind = "jpeg" if blob.startswith(b"\xff\xd8") else "png"
+    return {"cid": entry["cid"], "name": f"{entry['cid']}.{'jpg' if kind == 'jpeg' else 'png'}", "typ": f"image/{kind}", "daten": base64.b64encode(blob).decode()}
+
+
+def google_message(meta, folder, to, subject, attachment, test=False, jpeg=False):
     read = lambda n: open(os.path.join(folder, n), encoding="utf-8").read()
     stamp = str(time.time()) if test else ""
-    images = [{"cid": f"motiv-{k}", "name": f"{k}.png",
-               "daten": base64.b64encode(open(os.path.join(ROOT, "assets", "motive", f"{k}.png"), "rb").read()).decode()} for k in meta.get("inline_images", [])]
+    images = [picture(e, jpeg) for e in meta.get("inline_images", [])]
     return {
         "kennung": hashlib.sha256(f"{subject}|{meta['now_utc']}|{stamp}".encode("utf-8")).hexdigest()[:32], "empfaenger": to, "betreff": subject,
         "html": read("briefing_google.html"), "text": read("briefing.txt"), "ausgabe": meta.get("edition", "briefing"),
@@ -367,7 +383,11 @@ def main():
         return
 
     if use_google:
-        message = google_message(meta, a.out, cfg["BRIEFING_TO"], subject, attachment, a.test)
+        how, r = google_request("status")   # Kann das Skript Fotos als JPEG? (Fassung 2)
+        jpeg = how == "ok" and int(r.get("version") or 1) >= 2
+        message = google_message(meta, a.out, cfg["BRIEFING_TO"], subject, attachment, a.test, jpeg)
+        weight = sum(len(b["daten"]) for b in message["bilder"]) // 1024
+        print(f"Bilder    : {len(message['bilder'])}, {weight} KB" + ("" if jpeg else " (Google-Skript in Fassung 1, Fotos als PNG; google/Code.gs aktualisieren macht die Mail kleiner)"))
         r = send_google(message, google_request)
         result = {"way": "google", "id": message["kennung"], "subject": subject, "to": cfg["BRIEFING_TO"], "fallbacks": used_fallback, **r}
         save(a.out, "send_result.json", result)

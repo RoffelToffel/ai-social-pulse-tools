@@ -19,6 +19,8 @@ else
   echo "Hinweis: vor Node-Aufrufen 'source $RT/env.sh' ausführen."
 fi
 
+python3 -I -c "import PIL; print('Pillow:', PIL.__version__)" 2>/dev/null || echo "WARNUNG: Pillow fehlt -> tools/photos.py kann keine neuen Fotos holen (Bibliothek geht trotzdem)"
+
 CHROME="$(find /opt/pw-browsers -maxdepth 3 -name chrome -type f 2>/dev/null | head -1 || true)"
 if [ -n "$CHROME" ]; then
   echo "$CHROME" > "$RT/chrome_path"

@@ -11,12 +11,15 @@ import datetime as dt
 import hashlib
 import html
 import importlib.util
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+
+from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 PH = re.compile(r"\{(hn|hnp|hnrate|rd|gh|bs|x):([^}\s]+)\}")
@@ -41,18 +44,33 @@ def fake_social(data, age_minutes=0):
     return s
 
 
-def render(data, social=None, *options, pdf=False, files=None):
-    """Rendert in einen temporären Ordner; ohne pdf=True bleibt Chromium aus dem Spiel (schneller)."""
+def jpeg(size=(948, 450), noise=False):
+    out = io.BytesIO()
+    (Image.effect_noise(size, 90) if noise else Image.new("L", size, 90)).convert("RGB").save(out, "JPEG", quality=95 if noise else 78)
+    return out.getvalue()
+
+
+PHOTO = {"file": "test.jpg", "caption": "Testgebäude von außen", "symbol": False, "author": "Erika Beispiel", "license": "CC BY-SA 4.0",
+         "license_url": "https://creativecommons.org/licenses/by-sa/4.0", "source": "https://commons.wikimedia.org/wiki/File:Test.jpg", "tags": []}
+
+
+def render(data, social=None, *options, pdf=False, files=None, photo=None, blob=None):
+    """Rendert in einen temporären Ordner; ohne pdf=True bleibt Chromium aus dem Spiel (schneller).
+    photo = Eintrag „test“ im Tagesordner fotos/, wie ihn tools/photos.py take anlegt."""
     options += () if pdf else ("--no-pdf",)
     with tempfile.TemporaryDirectory() as t:
         path = lambda n: os.path.join(t, n)
         json.dump(data, open(path("b.json"), "w", encoding="utf-8"), ensure_ascii=False)
         json.dump(social or fake_social(data), open(path("s.json"), "w", encoding="utf-8"))
+        if photo:
+            os.makedirs(path("fotos"))
+            json.dump({"test": photo}, open(path("fotos/index.json"), "w", encoding="utf-8"))
+            open(path("fotos/test.jpg"), "wb").write(blob or jpeg())
         r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "render_briefing.py"), path("b.json"),
                             "--social", path("s.json"), "--out", t, *options], capture_output=True, text=True)
         read = lambda n: open(path(n), encoding="utf-8").read() if os.path.exists(path(n)) else ""
         if files is not None:
-            files.update({n: open(path(n), "rb").read() for n in os.listdir(t)})
+            files.update({n: open(path(n), "rb").read() for n in os.listdir(t) if os.path.isfile(path(n))})
         return r.returncode, r.stdout + r.stderr, read("briefing.html"), json.loads(read("meta.json") or "{}")
 
 
@@ -64,17 +82,17 @@ def check(name, ok, info=""):
         failed.append(f"{name}: {info[-300:]}")
 
 
-def rejects(name, change, message, social=None, base=NEW):
+def rejects(name, change, message, social=None, base=NEW, **photo):
     data = copy.deepcopy(base)
     change(data)
-    code, log, _, _ = render(data, social)
+    code, log, _, _ = render(data, social, **photo)
     check(name, code == 2 and message in log, f"Exit-Code {code}, {log}")
 
 
 # Darstellung
 code, log, page, meta = render(NEW)
 check("neues Beispiel besteht die QA", code == 0 and meta.get("qa_passed") and not meta.get("preview_only"), log)
-check("ohne Bildadressen keine Bilder", "<img" not in page)
+check("Reservefassung ohne Bilder und ohne Bildunterschriften", "<img" not in page and "oto: " not in page and "Wikimedia" not in page)
 check("kein Flexbox/Grid", not re.search(r"display\s*:\s*(flex|grid)", page))
 names, targets = set(re.findall(r'name="(thema-\d+)"', page)), set(re.findall(r'href="#(thema-\d+)"', page))
 check("Sprungziele vollständig", len(names) == len(NEW["cards"]) and targets == names)
@@ -83,17 +101,51 @@ check("alle Platzhalter ersetzt", not PH.search(page))
 files = {}
 code, log, page, meta = render(NEW, files=files)
 google = files["briefing_google.html"].decode()
-cids = set(re.findall(r'src="cid:motiv-([\w-]+)"', google))
-check("Google-Fassung: 8 eingebettete Bilder", google.count("<img") == 8 and cids == set(meta["inline_images"]) and "data:image" not in google)
+cids = set(re.findall(r'src="cid:([\w-]+)"', google))
+check("Google-Fassung: 8 Bilddateien, 7 davon zusätzlich als Vorschaubild", google.count("<img") == 15 and len(cids) == 8 and cids == {e["cid"] for e in meta["inline_images"]} and "data:image" not in google)
+check("alle Bilddateien vorhanden", all(os.path.isfile(e["path"]) for e in meta["inline_images"]))
 check("Google-Fassung bleibt unter 200 KB", len(files["briefing_google.html"]) < 160 * 1024, str(len(files["briefing_google.html"])))
 rules, body = google.split("</style>")[0], google.split("</style>")[1]
 used = set(re.findall(r'class="(x\d+)', body))
 check("Stilklassen vollständig und an erster Stelle", used and all(f".{c}{{" in rules for c in used) and not re.search(r'class="[^"x][^"]* x\d', body))
 check("Regeln für das Handy stehen hinter den Stilklassen", rules.rindex(".x") < rules.index("@media"))
 code, log, page, meta = render(NEW, None, "--embed-images")
-check("Vorschau mit Bildern ist nicht versendbar", code == 0 and page.count("<img") == 8 and meta.get("preview_only") is True, log)
+check("Vorschau mit Bildern ist nicht versendbar", code == 0 and page.count("<img") == 15 and meta.get("preview_only") is True, log)
 code, log, page, _ = render(OLD)
 check("altes Beispiel ohne Layoutfelder", code == 0 and "Relevanz für P&amp;P-IT" in page, log)
+
+# Fotos
+with_photo = copy.deepcopy(NEW)
+with_photo["cards"][0].update(photo="test", image="zugang")
+files = {}
+code, log, page, meta = render(with_photo, files=files, photo=PHOTO)
+google = files["briefing_google.html"].decode()
+part = google[google.rindex('src="cid:foto-test"') - 200:][:1500]   # das große Foto in der Karte, nicht das Vorschaubild
+credit = html.unescape(re.sub(r"<[^>]+>", "", part))
+check("Foto mit Bildunterschrift und Nachweis", code == 0 and "Foto: Testgebäude von außen · Erika Beispiel, CC BY-SA 4.0, Ausschnitt" in credit, log + credit)
+check("Nachweis verlinkt Quelle und Lizenz", f'href="{PHOTO["source"]}"' in part and f'href="{PHOTO["license_url"]}"' in part)
+check("Foto ersetzt das Motiv, Reserve bleibt ohne Bild", "cid:motiv-zugang" not in google and "<img" not in page and "Erika Beispiel" not in page)
+files = {}
+render(with_photo, files=files, photo={**PHOTO, "symbol": True, "license": "Public domain", "license_url": "", "author": "unbekannt"})
+credit = html.unescape(re.sub(r"<[^>]+>", "", files["briefing_google.html"].decode()))
+check("Symbolfoto gekennzeichnet, gemeinfrei ohne Urheber", "Symbolfoto: Testgebäude von außen · Wikimedia Commons, gemeinfrei, Ausschnitt" in credit)
+use = lambda d: d["cards"][0].update(photo="test")
+rejects("Foto fehlt", use, "nicht gefunden")
+rejects("Foto ohne freie Lizenz", use, "nicht zulässig", photo={**PHOTO, "license": "CC BY-NC 4.0"})
+rejects("Foto ohne Urheber", use, "Urheber", photo={**PHOTO, "author": ""})
+rejects("Foto ohne Quelle", use, "Lizenz oder Quelle", photo={**PHOTO, "source": ""})
+rejects("Foto ohne Bildunterschrift", use, "Bildunterschrift", photo={**PHOTO, "caption": ""})
+rejects("Foto zu groß", use, "größer als", photo=PHOTO, blob=jpeg((1900, 900), noise=True))
+rejects("Foto doppelt", lambda d: [c.update(photo="test") for c in d["cards"][:2]], "mehrfach", photo=PHOTO)
+library = json.load(open(os.path.join(ROOT, "assets", "fotos", "index.json"), encoding="utf-8"))
+for start in range(0, len(library), len(NEW["cards"])):   # jedes Bibliotheksfoto einmal durch die Prüfung schicken
+    keys = list(library)[start:start + len(NEW["cards"])]
+    data = copy.deepcopy(NEW)
+    data.pop("radar_photo", None)
+    for card, key in zip(data["cards"], keys + [None] * len(data["cards"])):
+        card["photo"] = key
+    code, log, _, meta = render(data)
+    check(f"Bibliotheksfotos {keys[0]} bis {keys[-1]}", code == 0 and {f"foto-{k}" for k in keys} <= {e["cid"] for e in meta["inline_images"]}, log)
 
 # Redaktionsschluss: mail_history.py muss ihn im nächsten Lauf aus der fertigen Mail lesen können
 spec = importlib.util.spec_from_file_location("mail_history", os.path.join(ROOT, "tools", "mail_history.py"))
