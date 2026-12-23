@@ -43,6 +43,9 @@ SUBJECT_PREFIX = {"briefing": "AI Social Pulse – Dein KI-Briefing für den {da
                   "nachtrag": "AI Social Pulse – Nachtrag zum KI-Briefing vom {date}"}
 TOP_DROPPED = 5            # so viele aussortierte Einträge stehen mit Grund in der Mail, wenn es einen Anhang gibt
 METHOD_WORDS_IN_MAIL = 150  # längere Methodik wandert in den Anhang
+PHOTO_SIZE = (632, 300)     # Anzeigegröße; tools/photos.py speichert ein Drittel größer
+PHOTO_MAX = 180 * 1024
+PHOTO_LICENSE = re.compile(r"^(CC0( 1\.0)?|CC BY(-SA)? \d\.\d( [a-z]{2,3})?|Public domain|PD\b.*|No restrictions)$", re.I)
 GOOGLE_HTML_MAX = 200 * 1024  # Grenze von Google Apps Script für den Mailtext (Bilder zählen dort als Anhang, bis 25 MB)
 SUBJECT_MAX = 110
 SOCIAL_MAX_AGE = dt.timedelta(minutes=10)
@@ -325,29 +328,62 @@ def check_layout_fields(data, qa):
 
 
 def check_images(html_out, ctx, qa):
-    """Bilder nur aus config/images.json, mit Alternativtext und Maßen – das Layout trägt auch ohne sie."""
-    allowed = {html.escape(m["src"], quote=True) for m in (ctx.images.get("motive") or {}).values() if m.get("src")}
+    """Bilder nur aus config/images.json und den Foto-Verzeichnissen, mit Alternativtext und Maßen – das Layout trägt auch ohne sie."""
+    allowed = {html.escape(m["src"], quote=True) for k in ("motive", "fotos") for m in (ctx.images.get(k) or {}).values() if m.get("src")}
     for tag in re.findall(r"<img\b[^>]*>", html_out, re.I):
         src = re.search(r'src="([^"]*)"', tag)
         if not src or src.group(1) not in allowed:
-            qa.err("HTML enthält ein Bild, das nicht in config/images.json steht")
+            qa.err("HTML enthält ein Bild, das weder Motiv noch geprüftes Foto ist")
         if not re.search(r'alt="[^"]+"', tag) or not re.search(r'width="\d+" height="\d+"', tag):
             qa.err("Bild ohne Alternativtext oder ohne feste Maße")
 
 
-def load_images(root, mode):
-    """Bildquellen je Motiv. mode: "cid" = in der Mail eingebettet, "url" = Adresse aus images.json, "data" = Vorschau."""
+def load_images(root, mode, today=None):
+    """Bildquellen für Motive und Fotos. mode: "cid" = in der Mail eingebettet, "url" = nur Adressen aus images.json
+    (Reserve Brevo, ohne Fotos), "data" = Vorschau. today = Ordner mit den heute geholten Fotos."""
     path = os.path.join(root, "config", "images.json")
-    if not os.path.exists(path):
-        return {}
-    cfg = json.load(open(path, encoding="utf-8"))
+    cfg = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {"motive": {}}
+    data_uri = lambda p, kind: f"data:image/{kind};base64," + base64.b64encode(open(p, "rb").read()).decode()
     for key, m in cfg.get("motive", {}).items():
-        png = os.path.join(root, "assets", "motive", f"{key}.png")
+        m["path"] = os.path.join(root, "assets", "motive", f"{key}.png")
         if mode == "url":
             m["src"] = m["url"] if str(m.get("url", "")).startswith("https://") else ""
-        elif os.path.exists(png):
-            m["src"] = f"cid:motiv-{key}" if mode == "cid" else "data:image/png;base64," + base64.b64encode(open(png, "rb").read()).decode()
+        elif os.path.exists(m["path"]):
+            m["src"] = f"cid:motiv-{key}" if mode == "cid" else data_uri(m["path"], "png")
+    cfg["fotos"] = {}
+    for folder in (os.path.join(root, "assets", "fotos"), today):   # heute Geholtes geht vor
+        index = os.path.join(folder or "", "index.json")
+        for key, f in (json.load(open(index, encoding="utf-8")) if folder and os.path.exists(index) else {}).items():
+            f["path"] = os.path.join(folder, os.path.basename(f["file"]))
+            f["src"] = "" if mode == "url" or not os.path.exists(f["path"]) else f"cid:foto-{key}" if mode == "cid" else data_uri(f["path"], "jpeg")
+            cfg["fotos"][key] = f
     return cfg
+
+
+def check_photos(data, ctx, qa):
+    """Fotos brauchen eine freie Lizenz, einen Urheber und eine Quelle; jedes erscheint höchstens einmal."""
+    used = [(c.get("short") or c.get("title") or "?", c.get("photo")) for c in data.get("cards", [])] + [("Radar", data.get("radar_photo"))]
+    keys = [k for _, k in used if k]
+    for name, key in used:
+        if not key:
+            continue
+        f = ctx.images["fotos"].get(key)
+        if not f or not os.path.exists(f["path"]):
+            qa.err(f"{name[:40]}: Foto „{key}“ nicht gefunden – tools/photos.py list zeigt die vorhandenen")
+            continue
+        if not PHOTO_LICENSE.match(f.get("license", "")) or not str(f.get("source", "")).startswith("https://"):
+            qa.err(f"Foto „{key}“: Lizenz oder Quelle fehlt oder ist nicht zulässig ({f.get('license')})")
+        if f.get("license", "").upper().startswith("CC BY") and (not f.get("author") or f["author"] == "unbekannt" or not str(f.get("license_url", "")).startswith("https://")):
+            qa.err(f"Foto „{key}“: Urheber oder Lizenzlink fehlt")
+        if not f.get("caption") or len(f["caption"]) > 90:
+            qa.err(f"Foto „{key}“: Bildunterschrift fehlt oder ist länger als 90 Zeichen")
+        if os.path.getsize(f["path"]) > PHOTO_MAX:
+            qa.err(f"Foto „{key}“ ist größer als {PHOTO_MAX // 1024} KB – mit tools/photos.py zuschneiden")
+        if keys.count(key) > 1:
+            qa.err(f"Foto „{key}“ kommt mehrfach vor")
+    bare = [n for n, k in used[:-1] if not k]
+    if bare and data.get("edition") != "nachtrag":
+        qa.warn(f"Ohne Foto: {', '.join(n[:40] for n in bare)} – passendes Foto suchen (tools/photos.py), sonst bleibt das gezeichnete Motiv")
 
 
 def compact_styles(page):
@@ -593,12 +629,16 @@ def overview_html(data, ctx):
     top = max([t for t in totals if t] + [1])
     rows = ""
     for i, (c, n) in enumerate(zip(cards, totals), 1):
-        side = p(relevance_html(c.get("relevance_level")), 12, MUTED, "2px 0 6px 0") if c.get("relevance_level") else ""
+        f = ctx.images.get("fotos", {}).get(c.get("photo") or "") or {}
+        side = p(relevance_html(c.get("relevance_level")), 12, MUTED, f"{8 if f.get('src') else 2}px 0 6px 0") if c.get("relevance_level") else ""
         if n:
             side += hbar(n / top, PULSE, 8) + p(f"{de(n)} Kommentare", 12, MUTED, "3px 0 2px 0")
         else:
             side += p("ohne Diskussion", 12, MUTED, "0 0 2px 0")
         side += p(mood_html((c.get("social") or {}).get("ampel")), 12, MUTED, "0") if (c.get("social") or {}).get("ampel") in MOOD else ""
+        if f.get("src"):   # dieselbe Bilddatei wie in der Karte, macht die Mail nicht schwerer
+            side = (f'<a href="#thema-{i}"><img class="thumb" src="{html.escape(f["src"], quote=True)}" width="168" height="80" alt="{html.escape(f["caption"], quote=True)}" '
+                    f'style="display:block;width:168px;height:80px;border:0;background-color:{INK};color:#ffffff;font-size:12px;"></a><div class="beside">{side}</div>')
         title = f'<a href="#thema-{i}" style="color:{INK};text-decoration:none;">{md_html(c.get("short") or c["title"], ctx)} <span style="color:{BLUE};">&#8250;</span></a>'
         rule = f"border-top:1px solid {LINE};" if i > 1 else ""
         rows += (f'<tr>{td(str(i), f"{rule}padding:14px 0 14px 0;font-size:24px;line-height:1.05;font-weight:bold;color:{INK};", "34", head=True)}'
@@ -690,9 +730,24 @@ def motif_html(key, ctx):
                            f'style="display:block;width:100%;max-width:{w}px;height:auto;border:0;color:#ffffff;font-size:13px;">', bg=INK) + "</tr>")
 
 
+def picture_html(photo, motif, ctx):
+    """Foto mit Bildunterschrift und Nachweis, sonst das gezeichnete Motiv, sonst nichts."""
+    f = ctx.images.get("fotos", {}).get(photo or "") or {}
+    if not f.get("src"):
+        return motif_html(motif, ctx)
+    w, h = PHOTO_SIZE
+    link = lambda url, text: f'<a href="{html.escape(url, quote=True)}" style="color:{MUTED};">{html.escape(text)}</a>'
+    author = link(f["source"], f["author"] if f.get("author") and f["author"] != "unbekannt" else "Wikimedia Commons")
+    licence = link(f["license_url"], f["license"]) if str(f.get("license_url", "")).startswith("https://") else html.escape("gemeinfrei" if f["license"].lower().startswith(("public", "pd")) else f["license"])
+    return tbl("<tr>" + td(f'<img src="{html.escape(f["src"], quote=True)}" width="{w}" height="{h}" alt="{html.escape(f["caption"], quote=True)}" '
+                           f'style="display:block;width:100%;max-width:{w}px;height:auto;border:0;color:#ffffff;font-size:13px;">', bg=INK) + "</tr><tr>"
+               + td(f'{"Symbolfoto" if f.get("symbol") else "Foto"}: {html.escape(f["caption"])} · {author}, {licence}, Ausschnitt',
+                    f"padding:6px 0 0 0;font-size:12px;line-height:1.4;color:{MUTED};") + "</tr>")
+
+
 def card_html(c, i, ctx):
     soc = c.get("social") or {}
-    image = motif_html(c.get("image"), ctx)
+    image = picture_html(c.get("photo"), c.get("image"), ctx)
     small = f"font-size:13px;line-height:1.4;color:{MUTED};"
     kicker = " · ".join(x for x in (f'<b style="color:{INK};">{html.escape(c["category"])}</b>' if c.get("category") else "", status_html(c)) if x)
     head = tbl(f'<tr>{td(str(i), f"font-size:44px;line-height:1;font-weight:bold;color:{INK};", "52", valign="middle", head=True)}'
@@ -867,7 +922,7 @@ def build_html(data, ctx, meta, attachment=None):
     if data.get("shorts") or not follow_up:
         parts += [section("📰 Kurz notiert"), shorts_html(data["shorts"], ctx) if data.get("shorts") else p("Keine weiteren Kurzmeldungen.", 14, MUTED)]
     if data.get("radar") or data.get("radar_note") or not follow_up:
-        image = motif_html(data.get("radar_image"), ctx) if data.get("radar") else ""
+        image = picture_html(data.get("radar_photo"), data.get("radar_image"), ctx) if data.get("radar") else ""
         parts += [section("📦 Logistik- &amp; DHL-Radar"), image + ('<div style="font-size:18px;line-height:18px;">&nbsp;</div>' if image else ""),
                   radar_html(data.get("radar", []), ctx), p(md_html(data["radar_note"], ctx), 14, TEXT) if data.get("radar_note") else ""]
     if data.get("running") or not follow_up:
@@ -892,7 +947,9 @@ td, p {{ {FONT} }}
   .container {{ width: 100% !important; }}
   .px {{ padding-left: 16px !important; padding-right: 16px !important; }}
   .st {{ display: block !important; width: 100% !important; box-sizing: border-box !important; padding-right: 0 !important; }}
-  .side {{ padding-top: 8px !important; max-width: 220px !important; }}
+  .side {{ padding-top: 8px !important; max-width: 340px !important; }}
+  .thumb {{ float: left !important; width: 126px !important; height: 60px !important; margin: 4px 14px 0 0 !important; }}
+  .beside {{ overflow: hidden !important; }}
   .nob {{ border-top: 0 !important; padding-top: 0 !important; }}
   .gut, .lvl {{ display: none !important; }}
   .lv {{ width: 20px !important; }}
@@ -1048,7 +1105,9 @@ def main():
     preview = a.preview or a.embed_images
     qa_check(data, social, ref, qa, preview)
     root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    ctx = Ctx(social, ref, qa, load_images(root, "data" if a.embed_images else "url"))
+    today = os.path.join(os.path.dirname(os.path.abspath(a.briefing)), "fotos")   # von tools/photos.py take
+    ctx = Ctx(social, ref, qa, load_images(root, "data" if a.embed_images else "url", today))
+    check_photos(data, ctx, qa)
     for key in [c.get("image") for c in data.get("cards", [])] + [data.get("radar_image")]:
         if key and key not in (ctx.images.get("motive") or {}):
             qa.err(f"Bildmotiv „{key}“ steht nicht in config/images.json")
@@ -1079,10 +1138,11 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     attachment = make_appendix(data, ctx, meta, a.out, root) if wants_attachment(data) and not a.no_pdf and not qa.errors else None
     html_out = compact_styles(build_html(data, ctx, meta, attachment and attachment["file"]))
-    inline = Ctx(social, ref, qa, load_images(root, "cid"))
+    inline = Ctx(social, ref, qa, load_images(root, "cid", today))
     google_out = compact_styles(build_html(data, inline, meta, attachment and attachment["file"]))
     check_images(google_out, inline, qa)
-    motifs = sorted(set(re.findall(r'src="cid:motiv-([\w-]+)"', google_out)))
+    pictures = [{"cid": m["src"][4:], "path": os.path.abspath(m["path"])} for k in ("fotos", "motive") for m in inline.images[k].values()
+                if m.get("src") and f'src="{m["src"]}"' in google_out]
     if len(google_out.encode("utf-8")) > GOOGLE_HTML_MAX:
         qa.warn(f"Mailtext mit {len(google_out.encode('utf-8')) // 1024} KB zu groß für Google (200 KB) – der Versand nimmt dann Brevo, ohne Bilder")
     text_out = build_text(data, ctx, meta, attachment and attachment["file"])
@@ -1099,11 +1159,11 @@ def main():
         "rendered_utc": ref.isoformat(), "social_fetched_utc": social.get("fetched_utc"),
         "qa_passed": not qa.errors, "preview_only": bool(preview),
         "errors": qa.errors, "warnings": qa.warnings, "quotes_for_review": qa.quotes,
-        "html_chars": len(html_out), "text_chars": len(text_out), "inline_images": motifs,
+        "html_chars": len(html_out), "text_chars": len(text_out), "inline_images": pictures,
     }
     json.dump(result, open(os.path.join(a.out, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"Betreff: {subject}")
-    print(f"HTML {len(html_out.encode('utf-8')) // 1024} KB, Text {len(text_out.encode('utf-8')) // 1024} KB, {len(motifs)} Bilder eingebettet -> {a.out}")
+    print(f"HTML {len(html_out.encode('utf-8')) // 1024} KB, Text {len(text_out.encode('utf-8')) // 1024} KB, {len(pictures)} Bilder eingebettet -> {a.out}")
     if attachment:
         print(f"Anhang: {attachment['file']} ({attachment['bytes'] // 1024} KB)")
     for w in qa.warnings:

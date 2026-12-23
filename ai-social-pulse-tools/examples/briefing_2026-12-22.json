@@ -88,6 +88,7 @@
    "category": "Sicherheit",
    "relevance_level": "hoch",
    "image": "zugang",
+   "photo": "server",
    "summary": "Angreifer erbeuteten Zugangsdaten, die Kunden bei Ivanti hinterlegt hatten, und durchsuchten damit Microsoft-365-Postfächer, ganz ohne MFA-Abfrage. Die Marketing-Plattform Click ging aus ähnlichem Grund offline.",
    "facts": [
     {
@@ -194,6 +195,7 @@
    "category": "Betrieb",
    "relevance_level": "hoch",
    "image": "abschaltung",
+   "photo": "signal-iduna",
    "summary": "Der Versicherer nimmt seine Kundendienste vorsorglich bis 4. Januar vom Netz. Italiens Cyberbehörde rät seit heute dazu, nicht notwendige Systeme über die Feiertage zu trennen.",
    "facts": [
     {
@@ -273,6 +275,7 @@
    "category": "KI-Werkzeuge",
    "relevance_level": "hoch",
    "image": "lieferkette",
+   "photo": "code",
    "summary": "Rund 10.000 gefälschte Skills laden einen Windows-Infostealer nach, heute früh kam ein gekapertes pymilvus-Paket dazu. Mehrere KI-Editoren führen fremden Code schon beim Öffnen eines Ordners aus.",
    "facts": [
     {
@@ -343,6 +346,7 @@
    "category": "Anbieter",
    "relevance_level": "mittel",
    "image": "uebernahme",
+   "photo": "sap",
    "summary": "Pigment soll SAPs bevorzugte Planungsplattform werden, der Abschluss ist für das erste Halbjahr 2027 geplant. SAC und IBP bleiben laut SAP Kernbestandteile.",
    "facts": [
     {
@@ -457,6 +461,7 @@
    "category": "Modelle",
    "relevance_level": "mittel",
    "image": "sperre",
+   "photo": "schloss",
    "summary": "Mehr Leistung zum gleichen Preis, aber Filter für Kryptografie, Biologie, einen Großteil der Sicherheitsarbeit und KI-Forschung. In GitHub Copilot ist Opus 5.6 für die meisten Firmen erst nach einer Freigabe zur Datenaufbewahrung nutzbar.",
    "facts": [
     {
@@ -581,6 +586,7 @@
    "category": "Modelle",
    "relevance_level": "mittel",
    "image": "firmware",
+   "photo": "switch-innen",
    "summary": "Das neue Sicherheitsmodell findet und verkettet Lücken auch in fertigen Programmen, vorerst nur für geprüfte Verteidiger. Das Spitzenmodell GPT-Ada bekommen ausgewählte Partner.",
    "facts": [
     {
@@ -687,6 +693,7 @@
    "category": "Regulierung",
    "relevance_level": "mittel",
    "image": "chip",
+   "photo": "us-kapitol",
    "summary": "Das Paket ging im Repräsentantenhaus ohne Gegenstimme durch. China droht mit Gegenmaßnahmen, die EU protestiert, ASML warnt vor neuen Engpässen.",
    "facts": [
     {
@@ -1095,6 +1102,7 @@
   }
  ],
  "radar_image": "logistik",
+ "radar_photo": "bpost",
  "next": [
   "Bloomberg über KI-Kosten bei Perplexity und Harvey (13:00 MEZ)",
   "The Hacker News zu den Cyber-Fähigkeiten der neuen Modelle von Anthropic und OpenAI",

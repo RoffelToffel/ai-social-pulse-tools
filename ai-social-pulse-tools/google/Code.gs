@@ -16,6 +16,8 @@ const EMPFAENGER = 'HIER-ADRESSE-EINTRAGEN';
 const MARKE = 'AI Social Pulse';
 const MAX_MAILS_PRO_TAG = 6;            // Schutz, falls der Schlüssel in falsche Hände gerät
 const MAX_HTML_BYTES = 200 * 1024;      // Grenze von Google für den Mailtext
+const VERSION = 2;                      // 2: Fotos als JPEG
+const BILDTYPEN = ['image/png', 'image/jpeg', 'image/gif'];
 const ZELLE = 45000;                    // eine Tabellenzelle fasst höchstens 50.000 Zeichen
 const KOPF = ['Gesendet (UTC)', 'Betreff', 'Ausgabe', 'Redaktionsschluss (UTC)', 'Status', 'Kennung', 'Text 1', 'Text 2', 'Text 3', 'Text 4'];
 
@@ -100,7 +102,7 @@ function senden_(a) {
     const nr = blatt.getLastRow();
     SpreadsheetApp.flush();
     const bilder = {};
-    (a.bilder || []).forEach(b => { bilder[b.cid] = Utilities.newBlob(Utilities.base64Decode(b.daten), 'image/png', b.name); });
+    (a.bilder || []).forEach(b => { bilder[b.cid] = Utilities.newBlob(Utilities.base64Decode(b.daten), BILDTYPEN.indexOf(b.typ) >= 0 ? b.typ : 'image/png', b.name); });
     try {
       MailApp.sendEmail({
         to: EMPFAENGER, name: MARKE, subject: a.betreff, body: a.text, htmlBody: a.html, inlineImages: bilder,
@@ -141,7 +143,7 @@ function sperren_(a) {
 /** Wurde eine bestimmte Mail gesendet? Ohne Kennung nur: Ist alles bereit? */
 function status_(a) {
   const z = a.kennung ? zeile_(archiv_(), a.kennung) : null;
-  return { ok: true, gefunden: !!z, status: z ? z.status : '', gesendet_utc: z ? z.gesendet_utc : '', rest_heute: MailApp.getRemainingDailyQuota() };
+  return { ok: true, version: VERSION, gefunden: !!z, status: z ? z.status : '', gesendet_utc: z ? z.gesendet_utc : '', rest_heute: MailApp.getRemainingDailyQuota() };
 }
 
 /** Die letzten Ausgaben ohne Text, Tests ausgenommen. */

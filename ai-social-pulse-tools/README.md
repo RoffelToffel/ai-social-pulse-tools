@@ -53,6 +53,12 @@ python3 -I tools/x_post.py https://x.com/<user>/status/<id>
 python3 -I tools/bsky.py "<Begriff>" --since-unix <START>
 # node tools/browser/browse.js heise <heise-artikel-url> 2500 8     # heise-Forum: derzeit ohne Ergebnis (HTTP 403, siehe Quellenstatus)
 
+# Fotos: eins je Karte und eins für den Radar (Regeln unter „Fotos“)
+python3 -I tools/photos.py list                 # geprüfte Bibliothek, ohne Netz; reicht für die meisten Themen
+python3 -I tools/photos.py search "Siemens" "Kubernetes" > out/fotosuche.log 2>&1   # nur für Themen ohne passendes Foto: alle in EINEM Aufruf, im Hintergrund (einige Minuten)
+#   -> Kontaktbogen out/fotos/auswahl_siemens.jpg ANSEHEN, dann übernehmen und das Ergebnis out/fotos/siemens.jpg ansehen
+python3 -I tools/photos.py take siemens:3 --name siemens --caption "Siemens-Zentrale in München"
+
 # Bauen, prüfen, senden
 #   -> out/briefing.json schreiben (Schema unten, Beispiel: examples/briefing_2026-12-22.json)
 python3 -I tools/refresh_social.py --from-briefing out/briefing.json --out out/social.json
@@ -82,12 +88,14 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
 | `tools/render_briefing.py` | Briefing-JSON → Outlook-HTML + Plaintext + PDF-Anhang + `meta.json`, inklusive QA-CHECK |
 | `tools/send_mail.py` | Versand über Google mit eingebetteten Bildern, Brevo als Reserve; Sperre gegen Zweitmails und Doppelversand, `--dry-run`, `--test`, `--check` |
 | `tools/send_brevo.py`, `tools/brevo_history.py` | Alte Namen, rufen `send_mail.py` und `mail_history.py` auf |
-| `tools/shrink_images.py` | Verkleinert neue Bildmotive auf rund ein Fünftel |
+| `tools/photos.py` | Echte Fotos aus Wikimedia Commons: `list`, `search` (Kontaktbogen je Thema), `take` (Zuschnitt mit Urheber, Lizenz und Quelle); lässt nur freie Lizenzen zu |
+| `assets/fotos/` | Bibliothek geprüfter Fotos für wiederkehrende Themen, Nachweise in `index.json` |
+| `tools/shrink_images.py` | Verkleinert neue gezeichnete Motive auf rund ein Fünftel |
 | `tools/browser/pdf.js` | Druckt den Anhang als A4-PDF; `render_briefing.py` ruft es selbst auf |
 | `tools/browser/*.js` | Playwright-Helfer (`browse.js` mit den Modi text, html, meta, reddit und heise, letzterer derzeit ohne Ergebnis; `batchmeta.js`; `gh_commits.js`; `links.js`), gemeinsamer Start in `common.js`; `meta` und `batchmeta` fallen bei Seiten ohne `<p>`-Absätze auf den Text des Artikel-Containers zurück (Feld `parasSource`) |
 | `tools/browser/motive.js` | Zeichnet die Bildmotive nach `assets/motive/` (SVG im Code, PNG in doppelter Auflösung) |
-| `tests/*.py` | `render_test.py` prüft Renderer, Nachtrag, Anhang und QA-Regeln, `history_test.py` Fensterregel und Historie, `send_test.py` den Versand mit 20.000 simulierten Störungen (`python3 -I tests/…`), `google_script_test.js` das Apps Script (`node tests/…`); alle ohne Netz |
-| `config/*` | Feed-Listen (international, DACH, Logistik, Security), Google-News-Abfragen, Subreddits, Fallback-Adressen, Bildmotive (`images.json`) |
+| `tests/*.py` | `render_test.py` prüft Renderer, Nachtrag, Anhang und QA-Regeln, `history_test.py` Fensterregel und Historie, `send_test.py` den Versand mit 20.000 simulierten Störungen (`python3 -I tests/…`), `photos_test.py` Lizenzprüfung, Zuschnitt und Fotobibliothek, `google_script_test.js` das Apps Script (`node tests/…`); alle ohne Netz |
+| `config/*` | Feed-Listen (international, DACH, Logistik, Security), Google-News-Abfragen, Subreddits, Fallback-Adressen, gezeichnete Motive (`images.json`) |
 
 ## Briefing-JSON
 
@@ -104,7 +112,8 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
   "notice": "…",                              // optional: Hinweis direkt unter dem Kopf
   "tldr": ["📰 **Kurz:** …", "📦 **Radar:** …", "🗓️ **Läuft noch:** …"],   // Themen stehen in cards[].summary
   "actions": [{"text": "**Entra ID:** …", "card": 1}],   // „Heute prüfen“, 3 bis 5 Punkte, card = Nummer der Karte
-  "radar_image": "logistik",                  // optional: Motiv aus config/images.json
+  "radar_photo": "bpost",                     // Foto über dem Radar, Schlüssel aus tools/photos.py list
+  "radar_image": "logistik",                  // Ersatz ohne Foto: gezeichnetes Motiv aus config/images.json
   "cards": [{                                 // Hauptkarten, max. eine pro Unternehmen
     "status": "new",                          // oder "update" + "update_ref": "31.10."
     "emoji": "🐋", "title": "…", "company": "DeepSeek",
@@ -114,7 +123,8 @@ alle Python-Skripte eigenständig und importieren sich nicht gegenseitig.
     "summary": "…",                           // Layout: 1 bis 2 Sätze für die Übersicht
     "category": "Sicherheit",                 // Layout: Rubrik über dem Titel
     "relevance_level": "hoch",                // Layout: hoch | mittel | gering
-    "image": "zugang",                        // Layout: Motiv aus config/images.json
+    "photo": "sap",                           // Layout: Foto, Schlüssel aus tools/photos.py list; jedes nur einmal je Mail
+    "image": "zugang",                        // Ersatz ohne Foto: gezeichnetes Motiv aus config/images.json
     "facts": [{"value": "12.551", "label": "Hosts weltweit …"}],        // Layout: 2 bis 4 Kennzahlen, value max. 11 Zeichen
     "timeline": [{"date": "17.12.", "event": "…"}],                     // optional: Ablauf in Stichpunkten
     "chart": {"title": "…", "unit": " %", "max": 100, "source": "…",    // optional: Balkenvergleich, 2 bis 7 Werte
@@ -165,14 +175,35 @@ klassischen Outlook und bei blockierten Bildern erscheinen. Die Pulsleiste im Ko
 Belege je Stunde, der Social-Balken in der Übersicht die Kommentare aller verlinkten HN- und
 Reddit-Threads einer Karte.
 
-Bildmotive sind eine Zugabe. Der Renderer schreibt zwei Fassungen: `briefing_google.html` mit Bildern, die
-Google in die Mail einbettet (Outlook muss nichts nachladen), und `briefing.html` für Brevo. Dessen API kann
-keine Bilder einbetten (Stand 22.12.2026); dort erscheinen sie nur, wenn in `config/images.json` bei `url` eine
-öffentliche https-Adresse steht. Acht Bilder machen die Mail rund 60 KB größer (517 statt 458 KB).
+Bilder sind eine Zugabe, das Layout trägt auch ohne sie. Der Renderer schreibt zwei Fassungen:
+`briefing_google.html` mit Bildern, die Google in die Mail einbettet (Outlook muss nichts nachladen), und
+`briefing.html` für die Reserve Brevo. Deren API kann keine Bilder einbetten (Stand 22.12.2026), dort fehlen Fotos
+samt Bildunterschrift. Wiederholte Stilangaben lagert `compact_styles` in Klassen aus: Google erlaubt höchstens
+200 KB Mailtext, das Layout braucht rund 140 KB; eingebettete Bilder zählen dort nicht mit.
 
-Neue Motive in `tools/browser/motive.js` ergänzen, mit `tools/shrink_images.py` verkleinern und mit
-Alternativtext in `config/images.json` eintragen. Wiederholte Stilangaben lagert `compact_styles` in Klassen aus:
-Google erlaubt höchstens 200 KB Mailtext, das Layout braucht rund 135 KB. Keine Pressefotos oder Logos verwenden (Urheber- und Markenrecht).
+### Fotos
+
+Jede Karte trägt ein echtes Foto mit Bildunterschrift und Nachweis, dasselbe Bild erscheint klein in der Übersicht.
+Für die meisten Themen reicht die Bibliothek (`tools/photos.py list`). Sonst mit `search` und `take` eins holen: Das
+landet in `out/fotos/` und gilt nur für diesen Lauf. Findet sich nichts Passendes, `photo` weglassen; dann erscheint
+das gezeichnete Motiv aus `image`.
+
+- **Nur freie Lizenzen:** gemeinfrei, CC0, CC BY und CC BY-SA. Nie Presse- oder Artikelfotos übernehmen, auch nicht
+  mit Quellenangabe. Den Nachweis (Urheber, Lizenz, Quelle, „Ausschnitt“) setzt der Renderer; er ist Pflicht.
+- **Jedes Foto vor der Übernahme ansehen**, Kontaktbogen und fertigen Zuschnitt. Die Suche findet auch Unsinn, zu
+  „Wafer“ etwa Süßwaffeln.
+- **Die Bildunterschrift nennt nur, was zu sehen ist**, höchstens 90 Zeichen. Zeigt das Foto nicht den Gegenstand der
+  Meldung selbst, `--symbol` setzen, dann steht „Symbolfoto“ davor. Nie den Eindruck erwecken, das Bild zeige das
+  Ereignis.
+- **Personen** nur, wenn sie öffentlich auftreten und zum Thema gehören; Namen ausschließlich aus der
+  Bildbeschreibung, nie nach dem Gesicht. Keine Privatpersonen im Mittelpunkt.
+- **DHL-Motive** nur zu Meldungen über DHL Group, nicht als Schmuck: Das Briefing darf nicht nach einer offiziellen
+  Veröffentlichung des Konzerns aussehen.
+- **Bibliothek erweitern:** dasselbe `take` mit `--library`, danach `tests/photos_test.py` und committen. Lohnt sich für
+  Themen, die wiederkommen.
+
+Gezeichnete Motive in `tools/browser/motive.js` ergänzen, mit `tools/shrink_images.py` verkleinern und mit
+Alternativtext in `config/images.json` eintragen.
 
 ## Versandwege
 
@@ -240,8 +271,10 @@ Exit-Code 2 und kein Versand, wenn:
 - ein mögliches wörtliches Personenzitat auftaucht (Name + Verb des Sagens + Anführungszeichen),
 - ein Nachtrag keine neue Meldung oder kein `base_sent_utc` hat,
 - `social.json` älter als 10 Minuten ist (mit `--preview` nur Warnung, dann ist der Versand gesperrt),
-- das HTML Flexbox/Grid enthält oder ein Bild, das nicht in `config/images.json` steht, keinen
+- das HTML Flexbox/Grid enthält oder ein Bild, das weder Motiv noch geprüftes Foto ist, keinen
   Alternativtext oder keine festen Maße hat,
+- ein Foto fehlt, doppelt vorkommt, größer als 180 KB ist oder ohne freie Lizenz, Urheber, Quelle oder
+  Bildunterschrift dasteht,
 - ein Layoutfeld unbrauchbar ist (falsche Relevanzstufe, mehr als 4 Kennzahlen, Diagramm ohne Quelle
   oder mit Text statt Zahl, Thread ohne Social-Daten, Aktion mit falscher Kartennummer).
 
@@ -261,8 +294,10 @@ Am 22.12.2026 neues Layout: `tests/render_test.py` (alle Regeln oben, altes und 
 Darstellung in Chromium bei 740 und 390 px, mit und ohne Bilder. Am selben Tag Fensterregel,
 Nachtrag und Anhang: `tests/history_test.py`, `window` und `recent` gegen die echte Historie,
 `send_mail.py --dry-run` mit PDF und Zweitmail-Sperre. Versand über Google: Apps Script gegen nachgebaute
-Google-Dienste, Versandlogik mit simulierten Störungen. Noch nicht geprüft: das Skript in einem echten
-Google-Konto, die Darstellung in einem echten Outlook und die Zustellung mit PDF-Anhang.
+Google-Dienste, Versandlogik mit simulierten Störungen; den Versand über das echte Google-Konto hat der Nutzer
+am 23.12.2026 als funktionierend bestätigt.
+Am 23.12.2026 Fotos: `tests/photos_test.py`, Suche und Übernahme gegen Wikimedia, jedes Bibliotheksfoto einzeln
+angesehen, Darstellung in Chromium bei 740 und 390 px. Noch nicht geprüft: die Fotos in einem echten Outlook.
 
 ## Quellenstatus (Stand 22.12.2026)
 
@@ -277,7 +312,8 @@ oder einer Thread-URL), fxtwitter-API, Bluesky über `api.bsky.app` (Suche,
 Browser, Brevo-API (Versand, Events, Historie, Kontingent), lore.kernel.org (Atom-Suche, z. B.
 `https://lore.kernel.org/lkml/?q=f%3Atorvalds+d%3A20261101..20261102&x=A`, und `/raw`-Mails),
 WordPress-API für wordpress.com-Blogs (`https://public-api.wordpress.com/rest/v1.1/sites/<blog>/posts/`),
-Hugging-Face-API (`https://huggingface.co/api/models/<owner>/<repo>` mit `createdAt`).
+Hugging-Face-API (`https://huggingface.co/api/models/<owner>/<repo>` mit `createdAt`),
+Wikipedia- und Wikimedia-Commons-API samt Vorschaubildern (für `photos.py`, geprüft am 23.12.2026).
 
 **Ausgefallen, seit mehreren Läufen (Stand 22.12.2026):**
 - **Reddit-RSS:** `/r/<sub>/new.rss` und `/r/<sub>/top/.rss?t=day` liefern HTTP 404. Reddit geht nur
@@ -290,6 +326,10 @@ Hugging-Face-API (`https://huggingface.co/api/models/<owner>/<repo>` mit `create
 **Wackelig:** ZDNet-RSS (01.11. ok, 02.11. HTTP 403, 22.12. ok); heise.de- und 404media.co-Artikelseiten
 im Browser gelegentlich Verbindungsabbruch (die Feeds gehen); Handelsblatt-Artikel wechseln
 im Tagesverlauf Titel und Aufbau.
+
+**Fotoquellen (Stand 23.12.2026):** Wikimedia begrenzt Anfragen je Adresse (HTTP 429, meist bis 65 s Wartezeit), und
+die Volltextsuche meldet oft „too busy“; `photos.py` wartet und nutzt deshalb zuerst die Bilder der Wikipedia-Artikel.
+Openverse ist ohne Registrierung stark gedrosselt.
 
 **Gesperrt oder nicht auswertbar:** reuters.com, cnbc.com, axios.com, telegraph.co.uk (Akamai),
 coindesk.com (Vercel), wsj.com, seekingalpha.com, dealroom.co, mixed-news.com, cbs19.tv,
@@ -334,8 +374,9 @@ funktionierender Feed bekannt.
 - **Brevo** schreibt den Gmail-Absender in der Historie auf `…@<id>.brevosend.com` um. Das ist erwartet.
 - **Zweiter Lauf am selben Tag** wird ein Nachtrag (siehe oben). Die Historie von Brevo kann einige
   Minuten hinterherhängen: Kurz nach einem Versand sieht `window` die Mail unter Umständen noch nicht.
-- **Mailgröße:** Die ganze Mail hat rund 0,5 MB (Text, acht Bilder, PDF). Gmail kürzt die Anzeige von HTML
-  über ~102 KB, Outlook nicht.
+- **Mailgröße:** Mit acht Fotos und PDF hat die ganze Mail rund 1,1 MB, ohne Fotos 0,5 MB. Kennt das Google-Skript noch
+  keine JPEG-Bilder (Fassung 1), wandelt `send_mail.py` die Fotos in PNG um, dann sind es rund 1,6 MB. Gmail kürzt
+  die Anzeige von HTML über ~102 KB, Outlook nicht.
 
 ## Sicherheit
 

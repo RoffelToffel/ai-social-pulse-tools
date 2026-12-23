@@ -1,0 +1,968 @@
+{
+ "amazon-lager": {
+  "file": "amazon-lager.jpg",
+  "caption": "Logistikzentrum von Amazon in San Fernando de Henares, Spanien",
+  "symbol": false,
+  "author": "Álvaro Ibáñez",
+  "license": "CC BY 2.0",
+  "license_url": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Amazon_Espa%C3%B1a_por_dentro_(San_Fernando_de_Henares).JPG",
+  "taken": "2013-12-10 16:43",
+  "tags": [
+   "Amazon",
+   "Lager",
+   "Wettbewerb",
+   "Logistik"
+  ],
+  "checked": "2026-12-23"
+ },
+ "anthropic": {
+  "file": "anthropic.jpg",
+  "caption": "Anthropic-Mitgründer Jack Clark bei einem KI-Vortrag in Oxford, Mai 2026",
+  "symbol": false,
+  "author": "Mvolz",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Jack_Clark,_co-founder_of_Anthropic,_giving_a_talk_on_AI_at_the_Schwarzman_Centre_in_Oxford.jpg",
+  "taken": "2026-05-20",
+  "tags": [
+   "Anthropic",
+   "Claude"
+  ],
+  "checked": "2026-12-23"
+ },
+ "apple": {
+  "file": "apple.jpg",
+  "caption": "Apple Park in Cupertino, Kalifornien",
+  "symbol": false,
+  "author": "Arne Müseler",
+  "license": "CC BY-SA 3.0 de",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Apple_park_cupertino_2019.jpg",
+  "taken": "2019-05-04",
+  "tags": [
+   "Apple",
+   "iPhone",
+   "Siri"
+  ],
+  "checked": "2026-12-23"
+ },
+ "asml": {
+  "file": "asml.jpg",
+  "caption": "ASML-Zentrale in Veldhoven, Niederlande",
+  "symbol": false,
+  "author": "A ansems",
+  "license": "Public domain",
+  "license_url": "",
+  "source": "https://commons.wikimedia.org/wiki/File:ASML_headquarters_Veldhoven.jpg",
+  "taken": "2008-05-22",
+  "tags": [
+   "ASML",
+   "Chips",
+   "Lithografie"
+  ],
+  "checked": "2026-12-23"
+ },
+ "bpost": {
+  "file": "bpost.jpg",
+  "caption": "Zustellfahrzeuge von bpost an einem Depot in Belgien",
+  "symbol": false,
+  "author": "Bert76",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Hagenbroek_Bpost_1.jpg",
+  "taken": "2022-07-23 15:09:57",
+  "tags": [
+   "bpost",
+   "Belgien",
+   "Post",
+   "Zustellung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "briefsortierung": {
+  "file": "briefsortierung.jpg",
+  "caption": "Sortieranlage im Briefzentrum Härkingen der Schweizerischen Post",
+  "symbol": true,
+  "author": "Hadi",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Briefzentrum_H%C3%A4rkingen_11.jpg",
+  "taken": "2021-11-08",
+  "tags": [
+   "Brief",
+   "Sortierung",
+   "Automatisierung",
+   "Post"
+  ],
+  "checked": "2026-12-23"
+ },
+ "bsi": {
+  "file": "bsi.jpg",
+  "caption": "Gebäude des BSI in Bonn, Aufnahme von 2014",
+  "symbol": false,
+  "author": "Wolkenkratzer",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bonn,_Bundesamt_f%C3%BCr_Sicherheit_in_der_Informationstechnik.jpg",
+  "taken": "2014-04",
+  "tags": [
+   "BSI",
+   "Sicherheit",
+   "NIS2",
+   "Warnung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "bundesnetzagentur": {
+  "file": "bundesnetzagentur.jpg",
+  "caption": "Schild der Bundesnetzagentur in Mainz",
+  "symbol": false,
+  "author": "Olaf Kosinsky",
+  "license": "CC BY-SA 3.0 de",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:2018-10-03_Bundesnetzagentur_Mainz-9872-03.JPG",
+  "taken": "2018-10-03 13:26:28",
+  "tags": [
+   "Bundesnetzagentur",
+   "Regulierung",
+   "Post",
+   "KI-Aufsicht"
+  ],
+  "checked": "2026-12-23"
+ },
+ "bundestag": {
+  "file": "bundestag.jpg",
+  "caption": "Reichstagsgebäude in Berlin, Sitz des Bundestags",
+  "symbol": false,
+  "author": "Jörg Braukmann",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Reichstagsgeb%C3%A4ude_von_Westen.jpg",
+  "taken": "2021-08-02 16:49:44",
+  "tags": [
+   "Bundestag",
+   "Gesetz",
+   "Deutschland"
+  ],
+  "checked": "2026-12-23"
+ },
+ "callcenter": {
+  "file": "callcenter.jpg",
+  "caption": "Arbeitsplätze in einem Callcenter",
+  "symbol": true,
+  "author": "Rolf Dietrich Brecher",
+  "license": "CC BY-SA 2.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Callcenter_Labyrinth_(24313626235).jpg",
+  "taken": "2013-04-13 16:24",
+  "tags": [
+   "Kundenservice",
+   "Servicedesk",
+   "Hotline"
+  ],
+  "checked": "2026-12-23"
+ },
+ "cisco": {
+  "file": "cisco.jpg",
+  "caption": "Niederlassung von Cisco in Lysaker, Norwegen",
+  "symbol": false,
+  "author": "Kjetil Ree",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Philip_Pedersens_vei_1_-_2012-03-11_at_13-44-57.jpg",
+  "taken": "2012-03-11 13:44:57",
+  "tags": [
+   "Cisco",
+   "Netzwerk",
+   "Splunk"
+  ],
+  "checked": "2026-12-23"
+ },
+ "code": {
+  "file": "code.jpg",
+  "caption": "Programmcode auf einem Monitor",
+  "symbol": true,
+  "author": "Markus Spiske",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Code_on_computer_monitor_(Unsplash).jpg",
+  "taken": "2017-02-14",
+  "tags": [
+   "Software",
+   "Open Source",
+   "Entwicklung",
+   "Lieferkette"
+  ],
+  "checked": "2026-12-23"
+ },
+ "code-html": {
+  "file": "code-html.jpg",
+  "caption": "Quelltext einer Webseite auf einem Bildschirm",
+  "symbol": true,
+  "author": "Sai Kiran Anagani",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:CSS_code_on_a_screen_(Unsplash).jpg",
+  "taken": "2016-01-30",
+  "tags": [
+   "Software",
+   "Web",
+   "Entwicklung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "dhl-flugzeug": {
+  "file": "dhl-flugzeug.jpg",
+  "caption": "DHL-Frachtflugzeug am Flughafen East Midlands, Großbritannien",
+  "symbol": false,
+  "author": "BWard 1997",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:DHL_G-DHLP_B767-316(ER)(BCF)_EMA_10-4-2025.jpg",
+  "taken": "2025-04-10 11:11:55",
+  "tags": [
+   "DHL",
+   "Express",
+   "Fracht",
+   "Luftfracht"
+  ],
+  "checked": "2026-12-23"
+ },
+ "dhl-zustellung": {
+  "file": "dhl-zustellung.jpg",
+  "caption": "Elektrisches Zustellfahrzeug von DHL in Köln",
+  "symbol": false,
+  "author": "Superbass",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Streetscooter_Seitenansicht.jpg",
+  "taken": "2017-04-11 10:16:37",
+  "tags": [
+   "DHL",
+   "Zustellung",
+   "Paket"
+  ],
+  "checked": "2026-12-23"
+ },
+ "downing-street": {
+  "file": "downing-street.jpg",
+  "caption": "Downing Street 10 in London, Sitz der britischen Regierungsspitze",
+  "symbol": false,
+  "author": "U.S. Department of State",
+  "license": "Public domain",
+  "license_url": "",
+  "source": "https://commons.wikimedia.org/wiki/File:Secretary_Pompeo_Meets_With_Prime_Minister_May_(40843256023).jpg",
+  "taken": "2019-05-08 08:50",
+  "tags": [
+   "Großbritannien",
+   "Regierung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "dpd": {
+  "file": "dpd.jpg",
+  "caption": "Lieferwagen von DPD in Dresden",
+  "symbol": false,
+  "author": "Lupus in Saxonia",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Dpd_Auto_-_Dresden_Striesen.jpg",
+  "taken": "2018-06-07 12:44:57",
+  "tags": [
+   "DPD",
+   "Wettbewerb",
+   "Zustellung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "eu-kommission": {
+  "file": "eu-kommission.jpg",
+  "caption": "Berlaymont-Gebäude in Brüssel, Sitz der EU-Kommission",
+  "symbol": false,
+  "author": "EmDee",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Belgique_-_Bruxelles_-_Schuman_-_Berlaymont_-_01.jpg",
+  "taken": "2019-09-14 14:06:31",
+  "tags": [
+   "EU",
+   "EU-Kommission",
+   "KI-Verordnung",
+   "Regulierung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "eu-parlament": {
+  "file": "eu-parlament.jpg",
+  "caption": "Plenarsaal des Europäischen Parlaments in Straßburg",
+  "symbol": false,
+  "author": "Diliff",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:European_Parliament_Strasbourg_Hemicycle_-_Diliff.jpg",
+  "taken": "2014-02-05",
+  "tags": [
+   "EU",
+   "EU-Parlament",
+   "Gesetz",
+   "KI-Verordnung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "euro": {
+  "file": "euro.jpg",
+  "caption": "Euro-Münzen auf einer EU-Flagge",
+  "symbol": true,
+  "author": "European Commission",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Croatian_euro_coins_(10).jpg",
+  "taken": "2022-12-20 15:28:37",
+  "tags": [
+   "Geld",
+   "Finanzierung",
+   "Strafe",
+   "Preis",
+   "Börse"
+  ],
+  "checked": "2026-12-23"
+ },
+ "ezb": {
+  "file": "ezb.jpg",
+  "caption": "Sitz der Europäischen Zentralbank in Frankfurt",
+  "symbol": false,
+  "author": "DXR",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Seat_of_the_European_Central_Bank_and_Frankfurt_Skyline_at_dawn_20150422_1.jpg",
+  "taken": "2015-04-22",
+  "tags": [
+   "EZB",
+   "Banken",
+   "Finanzen"
+  ],
+  "checked": "2026-12-23"
+ },
+ "google": {
+  "file": "google.jpg",
+  "caption": "Google-Zentrale in Mountain View, Kalifornien",
+  "symbol": false,
+  "author": "Sebastian Bergmann",
+  "license": "CC BY-SA 2.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Google_Campus2_cropped.jpg",
+  "taken": "2007-10-06 15:43:24",
+  "tags": [
+   "Google",
+   "Gemini",
+   "Android"
+  ],
+  "checked": "2026-12-23"
+ },
+ "grafikkarte": {
+  "file": "grafikkarte.jpg",
+  "caption": "Grafikkarte von Nvidia",
+  "symbol": true,
+  "author": "极客湾Geekerwan",
+  "license": "CC BY 3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Neuer_Testbericht_der_RTX_2080_(Ti)_(%E6%9E%81%E5%AE%A2%E6%B9%BEGeekerwan)_15.png",
+  "taken": "2018-09-20",
+  "tags": [
+   "GPU",
+   "Nvidia",
+   "Hardware"
+  ],
+  "checked": "2026-12-23"
+ },
+ "handscanner": {
+  "file": "handscanner.jpg",
+  "caption": "Handscanner für Strichcodes",
+  "symbol": true,
+  "author": "Raimond Spekking",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Honeywell_4600g-8661.jpg",
+  "taken": "2026-02-12",
+  "tags": [
+   "Scanner",
+   "Zustellung",
+   "Logistik",
+   "Hardware"
+  ],
+  "checked": "2026-12-23"
+ },
+ "hermes": {
+  "file": "hermes.jpg",
+  "caption": "Lieferwagen von Hermes",
+  "symbol": false,
+  "author": "Musikmichi1407",
+  "license": "Public domain",
+  "license_url": "",
+  "source": "https://commons.wikimedia.org/wiki/File:VW_Crafter_der_Hermes_Europe.JPG",
+  "taken": "",
+  "tags": [
+   "Hermes",
+   "Wettbewerb",
+   "Zustellung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "hochregallager": {
+  "file": "hochregallager.jpg",
+  "caption": "Hochregallager in einem Logistikzentrum in den USA",
+  "symbol": true,
+  "author": "Liz Roll, FEMA",
+  "license": "Public domain",
+  "license_url": "",
+  "source": "https://commons.wikimedia.org/wiki/File:FEMA_-_24323_-_Photograph_by_Liz_Roll_taken_on_05-11-2006_in_Texas.jpg",
+  "taken": "2006-05-11",
+  "tags": [
+   "Lager",
+   "Logistik",
+   "Fulfillment"
+  ],
+  "checked": "2026-12-23"
+ },
+ "kamera": {
+  "file": "kamera.jpg",
+  "caption": "Überwachungskamera an einem Mast",
+  "symbol": true,
+  "author": "Hinnerk11",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%C3%9Cberwachungskamera_Feldstra%C3%9Fe.jpg",
+  "taken": "2023-02-04 13:38:44",
+  "tags": [
+   "Überwachung",
+   "Datenschutz",
+   "Biometrie"
+  ],
+  "checked": "2026-12-23"
+ },
+ "kanzleramt": {
+  "file": "kanzleramt.jpg",
+  "caption": "Bundeskanzleramt in Berlin",
+  "symbol": false,
+  "author": "Tischbeinahe",
+  "license": "CC BY 3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bundeskanzleramt_Berlin_2010.jpg",
+  "taken": "2010-06-05",
+  "tags": [
+   "Bundesregierung",
+   "Deutschland",
+   "Politik"
+  ],
+  "checked": "2026-12-23"
+ },
+ "lagerroboter": {
+  "file": "lagerroboter.jpg",
+  "caption": "Fahrerloser Stapler in einer Lagerhalle",
+  "symbol": true,
+  "author": "ek robotics GmbH",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Ek_robotics_AGV_COMPACT_MOVE_03.jpg",
+  "taken": "2022-08-19",
+  "tags": [
+   "Robotik",
+   "Lager",
+   "Automatisierung",
+   "Logistik"
+  ],
+  "checked": "2026-12-23"
+ },
+ "laptop": {
+  "file": "laptop.jpg",
+  "caption": "Laptop auf einem Schreibtisch",
+  "symbol": true,
+  "author": "Santeri Viinamäki",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Lenovo_ThinkPad_T410_laptop_(cropped).jpg",
+  "taken": "2017-04-29 17:38:58",
+  "tags": [
+   "Arbeitsplatz",
+   "Windows",
+   "Endgeräte"
+  ],
+  "checked": "2026-12-23"
+ },
+ "lieferroboter": {
+  "file": "lieferroboter.jpg",
+  "caption": "Lieferroboter von Starship in Espoo, Finnland",
+  "symbol": false,
+  "author": "JIP",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Starship_food_delivery_robot_in_Niittykumpu.jpg",
+  "taken": "2022-08-21",
+  "tags": [
+   "Robotik",
+   "Zustellung",
+   "autonom"
+  ],
+  "checked": "2026-12-23"
+ },
+ "meta": {
+  "file": "meta.jpg",
+  "caption": "Einfahrt zur Meta-Zentrale in Menlo Park, Kalifornien",
+  "symbol": false,
+  "author": "LPS.1",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Meta_Platforms_Headquarters_Menlo_Park_California.jpg",
+  "taken": "2022-03-27 17:48:57",
+  "tags": [
+   "Meta",
+   "Facebook",
+   "WhatsApp",
+   "Llama"
+  ],
+  "checked": "2026-12-23"
+ },
+ "microsoft": {
+  "file": "microsoft.jpg",
+  "caption": "Microsoft-Zentrale in Redmond, USA",
+  "symbol": false,
+  "author": "Coolcaesar",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Building92microsoft.jpg",
+  "taken": "2016-05-30 10:49:46",
+  "tags": [
+   "Microsoft",
+   "Copilot",
+   "Azure",
+   "Teams",
+   "Windows"
+  ],
+  "checked": "2026-12-23"
+ },
+ "netzwerkschrank": {
+  "file": "netzwerkschrank.jpg",
+  "caption": "Netzwerkschrank mit Switches und Patchfeldern",
+  "symbol": true,
+  "author": "Dsimic",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:19-inch_rackmount_Ethernet_switches_and_patch_panels.jpg",
+  "taken": "2009-10-23",
+  "tags": [
+   "Netzwerk",
+   "IT-Betrieb",
+   "Infrastruktur"
+  ],
+  "checked": "2026-12-23"
+ },
+ "nvidia": {
+  "file": "nvidia.jpg",
+  "caption": "Nvidia-Zentrale in Santa Clara, Kalifornien",
+  "symbol": false,
+  "author": "Coolcaesar",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:NVIDIA_Headquarters.jpg",
+  "taken": "2018-08-04 10:22:12",
+  "tags": [
+   "Nvidia",
+   "GPU",
+   "Chips"
+  ],
+  "checked": "2026-12-23"
+ },
+ "openai": {
+  "file": "openai.jpg",
+  "caption": "Website von OpenAI, durch eine Lupe betrachtet",
+  "symbol": false,
+  "author": "Jernej Furman",
+  "license": "CC BY 2.0",
+  "license_url": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:OpenAI_logo_with_magnifying_glass_(52916339167).jpg",
+  "taken": "2023-05-22 12:54",
+  "tags": [
+   "OpenAI",
+   "ChatGPT",
+   "GPT"
+  ],
+  "checked": "2026-12-23"
+ },
+ "packstation": {
+  "file": "packstation.jpg",
+  "caption": "DHL Packstation am Bahnhof Meiningen",
+  "symbol": false,
+  "author": "Helge Busch-Paulick",
+  "license": "CC BY-SA 3.0 de",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Meiningen_Bahnhof_DHL-Packstation_2026-06-26_HBP.jpg",
+  "taken": "2026-06-26 06:10:09",
+  "tags": [
+   "DHL",
+   "Packstation",
+   "Zustellung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "paketzentrum": {
+  "file": "paketzentrum.jpg",
+  "caption": "Paketzentrum der Deutschen Post DHL in Neuwied",
+  "symbol": false,
+  "author": "Wolkenkratzer",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Paketzentrum_(Deutsche_Post_DHL),_Neuwied_001.jpg",
+  "taken": "2017-08-29 11:19:43",
+  "tags": [
+   "DHL",
+   "Paketzentrum",
+   "Logistik"
+  ],
+  "checked": "2026-12-23"
+ },
+ "peking": {
+  "file": "peking.jpg",
+  "caption": "Große Halle des Volkes in Peking",
+  "symbol": false,
+  "author": "xiquinhosilva",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:%E4%BA%BA%E6%B0%91%E5%A4%A7%E4%BC%9A%E5%A0%82_2024-05-15.jpg",
+  "taken": "2024-05-15 11:59:54",
+  "tags": [
+   "China",
+   "Gesetz",
+   "Export"
+  ],
+  "checked": "2026-12-23"
+ },
+ "plenarsaal": {
+  "file": "plenarsaal.jpg",
+  "caption": "Plenarsaal des Deutschen Bundestags",
+  "symbol": false,
+  "author": "Times",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Deutscher_Bundestag_Plenarsaal_Seitenansicht.jpg",
+  "taken": "2010-09-12",
+  "tags": [
+   "Bundestag",
+   "Gesetz",
+   "Deutschland"
+  ],
+  "checked": "2026-12-23"
+ },
+ "post-tower": {
+  "file": "post-tower.jpg",
+  "caption": "Post Tower in Bonn, Zentrale der DHL Group",
+  "symbol": false,
+  "author": "Wolkenkratzer",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bonn_-_Posttower.jpg",
+  "taken": "2010-04-18 17:00",
+  "tags": [
+   "DHL Group",
+   "Deutsche Post",
+   "Bonn"
+  ],
+  "checked": "2026-12-23"
+ },
+ "postnl": {
+  "file": "postnl.jpg",
+  "caption": "Paket- und Briefautomat von PostNL in Almere, Niederlande",
+  "symbol": false,
+  "author": "Donald Trung Quoc Don",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:PostNL_Pakket-_en_briefautomaat,_Almere_(2020)_01.jpg",
+  "taken": "2020-12-07 15:15:21",
+  "tags": [
+   "PostNL",
+   "Niederlande",
+   "Paketautomat"
+  ],
+  "checked": "2026-12-23"
+ },
+ "rechenzentrum-dach": {
+  "file": "rechenzentrum-dach.jpg",
+  "caption": "Kühlanlagen auf dem Dach eines Rechenzentrums",
+  "symbol": true,
+  "author": "Rsparks3",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Data_center_roof.jpg",
+  "taken": "2025-11-23 17:35:06",
+  "tags": [
+   "Rechenzentrum",
+   "Energie",
+   "Kapazität",
+   "Kosten"
+  ],
+  "checked": "2026-12-23"
+ },
+ "royal-mail": {
+  "file": "royal-mail.jpg",
+  "caption": "Elektrischer Lieferwagen der Royal Mail",
+  "symbol": false,
+  "author": "Aethonatic",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Royal_Mail_electric_van_-_25_November_2025.jpg",
+  "taken": "2025-11-25 12:43",
+  "tags": [
+   "Royal Mail",
+   "Großbritannien",
+   "Post"
+  ],
+  "checked": "2026-12-23"
+ },
+ "salesforce": {
+  "file": "salesforce.jpg",
+  "caption": "Salesforce Tower in San Francisco",
+  "symbol": false,
+  "author": "InvadingInvader",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Salesforce_Tower_Roof.jpg",
+  "taken": "2022-08-30 17:26:34",
+  "tags": [
+   "Salesforce",
+   "CRM",
+   "Agentforce",
+   "Slack"
+  ],
+  "checked": "2026-12-23"
+ },
+ "sap": {
+  "file": "sap.jpg",
+  "caption": "SAP-Zentrale in Walldorf",
+  "symbol": false,
+  "author": "MichaelBr90",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Sap-wdf.jpg",
+  "taken": "2012-04-29",
+  "tags": [
+   "SAP",
+   "Joule",
+   "ERP"
+  ],
+  "checked": "2026-12-23"
+ },
+ "schloss": {
+  "file": "schloss.jpg",
+  "caption": "Vorhängeschloss an einer Holztür",
+  "symbol": true,
+  "author": "Nino Barbieri",
+  "license": "CC BY-SA 2.5",
+  "license_url": "https://creativecommons.org/licenses/by-sa/2.5",
+  "source": "https://commons.wikimedia.org/wiki/File:-_Padlock_-.jpg",
+  "taken": "2007-03",
+  "tags": [
+   "Sperre",
+   "Zugriff",
+   "Sicherheit",
+   "Verschlüsselung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "server": {
+  "file": "server.jpg",
+  "caption": "Server in einem Rechenzentrum",
+  "symbol": true,
+  "author": "Victor Grigas",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Wikimedia_Foundation_Servers-8055_35.jpg",
+  "taken": "2012-07-16",
+  "tags": [
+   "Rechenzentrum",
+   "Cloud",
+   "Ausfall",
+   "Hosting"
+  ],
+  "checked": "2026-12-23"
+ },
+ "serverhalle": {
+  "file": "serverhalle.jpg",
+  "caption": "Serverhalle am Forschungszentrum CERN",
+  "symbol": true,
+  "author": "Florian Hirzinger - www.fh-ap.com",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:CERN_Server_03.jpg",
+  "taken": "2009-02-25",
+  "tags": [
+   "Rechenzentrum",
+   "Cloud",
+   "Infrastruktur"
+  ],
+  "checked": "2026-12-23"
+ },
+ "signal-iduna": {
+  "file": "signal-iduna.jpg",
+  "caption": "Hauptverwaltung von Signal Iduna in Dortmund",
+  "symbol": false,
+  "author": "Orionsieben",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "source": "https://commons.wikimedia.org/wiki/File:Signal_Iduna_Hauptverwaltung_Dortmund.jpg",
+  "taken": "10 August 2006 (original upload date) ( ",
+  "tags": [
+   "Signal Iduna",
+   "Versicherung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "supreme-court": {
+  "file": "supreme-court.jpg",
+  "caption": "Oberster Gerichtshof der USA in Washington",
+  "symbol": false,
+  "author": "Joe Ravi",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Panorama_of_United_States_Supreme_Court_Building_at_Dusk.jpg",
+  "taken": "2011-10-10",
+  "tags": [
+   "USA",
+   "Gericht",
+   "Urteil",
+   "Klage"
+  ],
+  "checked": "2026-12-23"
+ },
+ "switch-innen": {
+  "file": "switch-innen.jpg",
+  "caption": "Geöffneter Netzwerk-Switch",
+  "symbol": true,
+  "author": "Dsimic",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Internals_of_a_Cisco_small_business_SG300-28_28-port_Gigabit_Ethernet_rackmount_switch.jpg",
+  "taken": "2014-04-18",
+  "tags": [
+   "Hardware",
+   "Firmware",
+   "Netzwerk",
+   "Sicherheitslücke"
+  ],
+  "checked": "2026-12-23"
+ },
+ "telekom": {
+  "file": "telekom.jpg",
+  "caption": "Messfahrzeug der Telekom für den Glasfaserausbau",
+  "symbol": false,
+  "author": "XoMEoX",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:T-Car_Messfahrzeug.jpg",
+  "taken": "2023-07-18 17:49:22",
+  "tags": [
+   "Telekom",
+   "T-Systems",
+   "Glasfaser",
+   "Netz"
+  ],
+  "checked": "2026-12-23"
+ },
+ "umspannwerk": {
+  "file": "umspannwerk.jpg",
+  "caption": "Umspannwerk",
+  "symbol": true,
+  "author": "Greg Goebel",
+  "license": "CC BY-SA 2.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Bus_bars_and_inductive_filters_at_substation_near_Denver_International_Airport,_Colorado,_2006.jpg",
+  "taken": "2012-08-01 08:06",
+  "tags": [
+   "Energie",
+   "Strom",
+   "Rechenzentrum"
+  ],
+  "checked": "2026-12-23"
+ },
+ "ups": {
+  "file": "ups.jpg",
+  "caption": "Zustellfahrzeug von UPS in New York",
+  "symbol": false,
+  "author": "Tdorante10",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:57th_St_Bway_td_(2018-08-16)_16.jpg",
+  "taken": "Taken on 16 August 2018, 07:43:45",
+  "tags": [
+   "UPS",
+   "Wettbewerb",
+   "Zustellung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "us-kapitol": {
+  "file": "us-kapitol.jpg",
+  "caption": "Kapitol in Washington, Sitz des US-Kongresses",
+  "symbol": false,
+  "author": "Martin Falbisoner",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:US_Capitol_east_side.JPG",
+  "taken": "2013-09-02 08:01:49",
+  "tags": [
+   "US-Kongress",
+   "USA",
+   "Gesetz",
+   "Regulierung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "usps": {
+  "file": "usps.jpg",
+  "caption": "Zustellfahrzeug des United States Postal Service",
+  "symbol": false,
+  "author": "IFCAR",
+  "license": "Public domain",
+  "license_url": "",
+  "source": "https://commons.wikimedia.org/wiki/File:USPS-Mail-Truck.jpg",
+  "taken": "3/10/07",
+  "tags": [
+   "USPS",
+   "US-Post",
+   "Zustellung"
+  ],
+  "checked": "2026-12-23"
+ },
+ "wafer": {
+  "file": "wafer.jpg",
+  "caption": "Halbleiter-Wafer im Labor",
+  "symbol": true,
+  "author": "Palee93",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Plessey_Semiconductors_Ltd_GaN-on-Silicon_microLED_arrays_on_wafer.png",
+  "taken": "2019-03-11",
+  "tags": [
+   "Chips",
+   "Halbleiter",
+   "Export"
+  ],
+  "checked": "2026-12-23"
+ },
+ "weisses-haus": {
+  "file": "weisses-haus.jpg",
+  "caption": "Weißes Haus in Washington",
+  "symbol": false,
+  "author": "Ingfbruno",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:1122-WAS-The_White_House.JPG",
+  "taken": "2013-04-21 19:15:48",
+  "tags": [
+   "USA",
+   "Regierung",
+   "Präsident",
+   "Dekret"
+  ],
+  "checked": "2026-12-23"
+ }
+}

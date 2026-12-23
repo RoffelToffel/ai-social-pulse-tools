@@ -3,6 +3,7 @@
 
   python3 -I tests/send_test.py      Exit-Code 0 = alles bestanden
 """
+import base64
 import contextlib
 import hashlib
 import importlib.util
@@ -13,6 +14,8 @@ import random
 import sys
 import tempfile
 import urllib.error
+
+from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.dont_write_bytecode = True
@@ -173,8 +176,10 @@ def flow(google, *options, sent=(), size=1000, preview=False, env=True):
         for n, text in (("briefing.html", "ohne Bilder"), ("briefing_google.html", "x" * size), ("briefing.txt", "Text")):
             open(os.path.join(t, n), "w", encoding="utf-8").write(text)
         open(os.path.join(t, "a.pdf"), "wb").write(pdf)
+        Image.effect_noise((948, 450), 60).convert("RGB").save(os.path.join(t, "foto.jpg"), "JPEG")
         json.dump({"qa_passed": True, "preview_only": preview, "subject": "AI Social Pulse – Dein KI-Briefing für den 22.12.2026: X", "date": "22.12.2026",
-                   "now_utc": "2026-12-22T11:55:54Z", "edition": "briefing", "inline_images": ["chip"],
+                   "now_utc": "2026-12-22T11:55:54Z", "edition": "briefing", "inline_images": [{"cid": "motiv-chip", "path": os.path.join(ROOT, "assets", "motive", "chip.png")},
+                                                                                                 {"cid": "foto-x", "path": os.path.join(t, "foto.jpg")}],
                    "attachment": {"file": "a.pdf", "sha256": hashlib.sha256(pdf).hexdigest(), "bytes": 8}}, open(os.path.join(t, "meta.json"), "w"))
         os.environ.update(BREVO_API_KEY="xkeysib-test", BRIEFING_FROM="a@example.org", BRIEFING_FROM_NAME="AI Social Pulse", BRIEFING_TO="b@example.org")
         for k, v in (("GOOGLE_MAIL_URL", "https://script.google.com/macros/s/abc/exec"), ("GOOGLE_MAIL_KEY", "k")):
@@ -193,6 +198,11 @@ lost = lambda action: ("unknown", "Zeitüberschreitung")
 r = flow(yes)
 check("Google sendet, Brevo bleibt still", (r["brevo"], r["code"], r["result"]["way"]), (0, 0, "google"))
 check("Bild und PDF gehen mit", (r["message"]["bilder"][0]["cid"], r["message"]["anhaenge"][0]["name"], r["message"]["empfaenger"]), ("motiv-chip", "a.pdf", "b@example.org"))
+kinds = lambda r: [(b["name"], b["typ"], base64.b64decode(b["daten"])[:4]) for b in r["message"]["bilder"]]
+png, jpg = b"\x89PNG", b"\xff\xd8\xff\xe0"
+check("altes Google-Skript: Foto als echtes PNG", kinds(r), [("motiv-chip.png", "image/png", png), ("foto-x.png", "image/png", png)])
+r = flow(lambda action: ("ok", {**yes(action)[1], "version": 2}))
+check("neues Google-Skript: Foto als JPEG", kinds(r), [("motiv-chip.png", "image/png", png), ("foto-x.jpg", "image/jpeg", jpg)])
 r = flow(no)
 check("Google lehnt ab: Brevo übernimmt einmal", (r["brevo"], r["code"], r["result"]["way"]), (1, 0, "brevo"))
 check("Reserve nutzt die Fassung ohne Bilder", (r["payload"]["htmlContent"], r["payload"]["attachment"][0]["name"]), ("ohne Bilder", "a.pdf"))
